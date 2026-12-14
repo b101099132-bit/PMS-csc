@@ -108,6 +108,7 @@ footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:
         </select></div>
       <div class="f chk"><input type="checkbox" id="f_reop" checked><label for="f_reop">同一住院再次手術不重複列</label></div>
       <div class="f chk"><input type="checkbox" id="f_miss"><label for="f_miss">只看缺病歷號的</label></div>
+      <div class="f chk"><input type="checkbox" id="f_hist" checked><label for="f_hist">包含平台建立前的病人</label></div>
     </div>
 
     <div class="stats">
@@ -132,7 +133,7 @@ footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:
     </div>
 
     <footer>
-      名單範圍：病人主檔中手術狀態為「已完成」的病人；已取消與尚未手術者不列入。歷史背景表（團隊成立前的彙總資料）不在此頁。<br>
+      名單範圍：病人主檔中手術狀態為「已完成」的病人；已取消與尚未手術者不列入。勾選「包含平台建立前的病人」時，另外併入歷史背景表的病人（沒有姓名，病歷號只能看不能改）。<br>
       年齡以手術當天計算；沒有生日的病人使用主檔的年齡欄。<br>
       手術類別與儀表板相同，一台刀只歸一類：同時做 CABG 和主動脈手術（例如 Bentall 加 CABG）歸在主動脈手術，不會出現在 CABG。<br>
       金色「帶入」是從舊的紙本主鍵推出的病歷號，按「儲存」才會寫入。
@@ -209,10 +210,11 @@ const CAT_FILE = { cabg_only: 'CABG_', cabg_any: 'CABG_incl_valve_', 'c:CABG+瓣
 function filtered() {
   const minAge = parseInt($('f_age').value, 10);
   const from = $('f_from').value, to = $('f_to').value, cat = $('f_cat').value;
-  const noReop = $('f_reop').checked, missOnly = $('f_miss').checked;
+  const noReop = $('f_reop').checked, missOnly = $('f_miss').checked, withHist = $('f_hist').checked;
   let noAge = 0;
   const out = ROWS.filter(r => {
     if (r.status !== '已完成') return false;
+    if (r.hist && !withHist) return false;
     if (!catMatch(cat, r.cat)) return false;
     if (noReop && r.reop) return false;
     if (from && (!r.date || r.date < from)) return false;
@@ -224,7 +226,7 @@ function filtered() {
     if (missOnly && r.mrn) return false;
     return true;
   });
-  out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.name.localeCompare(b.name));
+  out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.name).localeCompare(String(b.name)));
   return { rows: out, noAge: noAge };
 }
 
@@ -243,12 +245,14 @@ function render() {
     const guess = (!r.mrn && r.guess) ? '<button class="use" data-use="' + i + '">帶入 ' + esc(r.guess) + '</button>' : '';
     return '<tr>' +
       '<td class="num">' + esc(r.date || '—') + '</td>' +
-      '<td>' + esc(r.name) + (r.reop ? ' <span class="tag">再次手術</span>' : '') + '</td>' +
+      '<td>' + (r.hist ? '<span class="tag">平台建立前</span>' : esc(r.name)) + (r.reop ? ' <span class="tag">再次手術</span>' : '') + '</td>' +
       '<td class="num">' + esc(r.age === '' ? '—' : r.age) + '</td>' +
       '<td><span class="tag">' + esc(r.cat) + '</span></td>' +
       '<td class="surg">' + esc(r.surgery) + '</td>' +
-      '<td><input type="text" class="mrn' + (r.mrn ? '' : ' empty') + '" inputmode="numeric" maxlength="12" autocomplete="off" data-i="' + i + '" value="' + esc(r.mrn) + '">' + guess + '</td>' +
-      '<td><button class="ghost rowbtn" data-save="' + i + '">儲存</button><span class="st" data-st="' + i + '"></span></td>' +
+      (r.hist
+        ? '<td class="num">' + esc(r.mrn) + '</td><td></td>'
+        : '<td><input type="text" class="mrn' + (r.mrn ? '' : ' empty') + '" inputmode="numeric" maxlength="12" autocomplete="off" data-i="' + i + '" value="' + esc(r.mrn) + '">' + guess + '</td>' +
+          '<td><button class="ghost rowbtn" data-save="' + i + '">儲存</button><span class="st" data-st="' + i + '"></span></td>') +
       '</tr>';
   }).join('');
 }
@@ -311,7 +315,7 @@ function exportCsv() {
 $('loadBtn').addEventListener('click', load);
 $('reloadBtn').addEventListener('click', load);
 $('doctor_key').addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
-['f_age', 'f_from', 'f_to', 'f_cat', 'f_reop', 'f_miss'].forEach(id => { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
+['f_age', 'f_from', 'f_to', 'f_cat', 'f_reop', 'f_miss', 'f_hist'].forEach(id => { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
 $('csvBtn').addEventListener('click', exportCsv);
 $('tbody').addEventListener('click', (e) => {
   const s = e.target.closest('[data-save]'); if (s) { saveRow(parseInt(s.dataset.save, 10)); return; }
