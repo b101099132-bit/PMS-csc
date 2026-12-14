@@ -98,7 +98,13 @@ footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:
         <select id="f_cat">
           <option value="cardiac" selected>心臟手術（不含主動脈支架）</option>
           <option value="all">全部</option>
-          <option value="stent">只看主動脈支架</option>
+          <option value="cabg_only">CABG（單純，不含合併瓣膜）</option>
+          <option value="cabg_any">CABG（含合併瓣膜）</option>
+          <option value="c:CABG+瓣膜">CABG＋瓣膜</option>
+          <option value="c:瓣膜">瓣膜</option>
+          <option value="c:主動脈手術">主動脈手術（開胸）</option>
+          <option value="stent">主動脈支架</option>
+          <option value="c:其他">其他</option>
         </select></div>
       <div class="f chk"><input type="checkbox" id="f_reop" checked><label for="f_reop">同一住院再次手術不重複列</label></div>
       <div class="f chk"><input type="checkbox" id="f_miss"><label for="f_miss">只看缺病歷號的</label></div>
@@ -128,6 +134,7 @@ footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:
     <footer>
       名單範圍：病人主檔中手術狀態為「已完成」的病人；已取消與尚未手術者不列入。歷史背景表（團隊成立前的彙總資料）不在此頁。<br>
       年齡以手術當天計算；沒有生日的病人使用主檔的年齡欄。<br>
+      手術類別與儀表板相同，一台刀只歸一類：同時做 CABG 和主動脈手術（例如 Bentall 加 CABG）歸在主動脈手術，不會出現在 CABG。<br>
       金色「帶入」是從舊的紙本主鍵推出的病歷號，按「儲存」才會寫入。
     </footer>
   </div>
@@ -188,6 +195,17 @@ async function load() {
   }
 }
 
+// 手術類別沿用儀表板的六類：CABG、CABG+瓣膜、瓣膜、主動脈手術、主動脈支架、其他
+function catMatch(sel, c) {
+  if (sel === 'all') return true;
+  if (sel === 'cardiac') return c !== '主動脈支架';
+  if (sel === 'stent') return c === '主動脈支架';
+  if (sel === 'cabg_only') return c === 'CABG';
+  if (sel === 'cabg_any') return c === 'CABG' || c === 'CABG+瓣膜';
+  if (sel.indexOf('c:') === 0) return c === sel.slice(2);
+  return true;
+}
+const CAT_FILE = { cabg_only: 'CABG_', cabg_any: 'CABG_incl_valve_', 'c:CABG+瓣膜': 'CABG_valve_', 'c:瓣膜': 'valve_', 'c:主動脈手術': 'aortic_', stent: 'stent_', 'c:其他': 'other_', all: 'all_', cardiac: '' };
 function filtered() {
   const minAge = parseInt($('f_age').value, 10);
   const from = $('f_from').value, to = $('f_to').value, cat = $('f_cat').value;
@@ -195,8 +213,7 @@ function filtered() {
   let noAge = 0;
   const out = ROWS.filter(r => {
     if (r.status !== '已完成') return false;
-    if (cat === 'cardiac' && r.cat === '主動脈支架') return false;
-    if (cat === 'stent' && r.cat !== '主動脈支架') return false;
+    if (!catMatch(cat, r.cat)) return false;
     if (noReop && r.reop) return false;
     if (from && (!r.date || r.date < from)) return false;
     if (to && (!r.date || r.date > to)) return false;
@@ -286,7 +303,7 @@ function exportCsv() {
   const stamp = today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
   const age = parseInt($('f_age').value, 10);
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'MRN_list_' + (age > 0 ? 'age' + age + '_' : '') + stamp + '.csv';   // 檔名用英數，避免部分瀏覽器丟掉中文檔名
+  a.download = 'MRN_list_' + (CAT_FILE[$('f_cat').value] || '') + (age > 0 ? 'age' + age + '_' : '') + stamp + '.csv';   // 檔名用英數，避免部分瀏覽器丟掉中文檔名
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
