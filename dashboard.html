@@ -3523,6 +3523,7 @@ function renderList(items, kind) {
 
 // ★2026-09-26 資料待補清單（僅團隊版；後端 dataGaps）
 const GAP_DEFS = [
+  ['overdue', '預定手術日已過、狀態仍是排定中', '已開刀者請到術後追蹤頁登錄實際手術日（狀態會變成已完成，才會計入手術量與成效）；未開刀者請在手術預約頁改期或取消'],   // ★2026-12-14
   ['noPostop', '已完成手術、術後追蹤紀錄未建立', '到術後追蹤頁建立紀錄；未建立前不進成效分析與流向圖'],
   ['airway', '氣道方式與拔管時間皆空白', '氣道方式空白但有拔管時間者視為插管全身麻醉，不列此處；這裡只列兩者都空白者，請到術後追蹤補氣道方式或拔管時間'],
   ['follow30', '出院滿 30 天、30 天再入院未填', '到術後追蹤「出院後再入院」段填 30 天內再入院 是／否（含日期與診斷）'],
@@ -3557,14 +3558,15 @@ function renderDataGaps(gaps) {
 }
 function statusPill(p) {
   if (p.status === '取消') return '<span class="status-pill cancelled">取消</span>';
-  if (p.status === '改期') return '<span class="status-pill reschedule">改期</span>';
+  const od = p.overdue ? ' <span class="status-pill" style="background:#FBEFEE;color:#B85450" title="預定手術日已過，狀態尚未改為已完成">已逾期</span>' : '';   // ★2026-12-14
+  if (p.status === '改期') return '<span class="status-pill reschedule">改期</span>' + od;
   if (p.status === '已完成') {
     const warn = p.noPostop ? ' <span class="status-pill reschedule" title="已完成手術，但尚未建立術後追蹤紀錄">術後紀錄未建立</span>' : '';   // ★2026-09-26
     return (p.closed
       ? '<span class="status-pill cancelled">已結案</span>'
       : '<span class="status-pill completed">已完成</span>') + warn;
   }
-  if (p.status === '排定中') return '<span class="status-pill scheduled">排定中</span>';
+  if (p.status === '排定中') return '<span class="status-pill scheduled">排定中</span>' + od;
   return '<span class="status-pill cancelled">—</span>';
 }
 

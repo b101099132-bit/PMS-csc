@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>待補資料與病人清單 — 心臟外科手術病人管理系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --cream:#FAF7F2; --paper:#FFFFFF; --ink:#1A1A1A; --ink-soft:#5C5C5C; --ink-faint:#8A8580;
+  --teal:#1F5A5A; --gold:#A87B4D; --navy:#2C4866; --plum:#6B5876; --plum-tint:#EFEAF2;
+  --border:#E8E2D5; --border-strong:#D4CDB8;
+  --success:#4A7A5A; --success-bg:#EDF3EE; --warn:#B8842D; --warn-bg:#FBF3DE;
+  --error:#B85450; --error-bg:#FBEFEE;
+}
+body { font-family:'Noto Sans TC',system-ui,sans-serif; background:var(--cream); color:var(--ink);
+  font-size:15px; line-height:1.6; padding:20px 16px 60px; -webkit-font-smoothing:antialiased; }
+.container { max-width:900px; margin:0 auto; }
+header { margin:16px 0 22px; padding-bottom:20px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.eyebrow { font-size:11px; letter-spacing:0.3em; color:var(--gold); text-transform:uppercase; font-weight:500; margin-bottom:6px; }
+h1 { font-family:'Noto Serif TC',serif; font-size:23px; font-weight:600; }
+.sub { font-size:13px; color:var(--ink-soft); margin-top:4px; }
+a.back, a.go { font-size:13px; color:var(--teal); text-decoration:none; border:1px solid var(--border-strong); padding:7px 14px; border-radius:4px; background:var(--paper); white-space:nowrap; }
+.bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:12px 14px; margin-bottom:14px; }
+.bar label { font-size:13px; color:var(--ink-soft); }
+input, button { font:inherit; }
+#doctor_key { flex:1; min-width:150px; font-family:'JetBrains Mono',monospace; border:1px solid var(--border-strong); border-radius:4px; padding:7px 10px; min-height:38px; }
+button { border:1px solid var(--teal); background:var(--teal); color:#fff; border-radius:4px; padding:7px 16px; cursor:pointer; min-height:38px; }
+button.ghost { background:var(--paper); color:var(--teal); }
+button:disabled { opacity:0.5; cursor:default; }
+.alert { display:none; background:var(--error-bg); border-left:3px solid var(--error); padding:10px 14px; font-size:14px; border-radius:0 4px 4px 0; margin-bottom:14px; }
+.alert.show { display:block; }
+.meta-line { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; color:var(--ink-soft); margin-bottom:14px; }
+.links { display:flex; gap:8px; flex-wrap:wrap; }
+h2 { font-family:'Noto Serif TC',serif; font-size:18px; font-weight:600; margin:26px 0 10px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+h2 .s { font-family:'Noto Sans TC',sans-serif; font-size:13px; font-weight:400; color:var(--ink-soft); }
+.gap-card { background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:4px 16px; }
+.gap-item { border-bottom:1px solid var(--border); padding:10px 0; }
+.gap-item:last-child { border-bottom:none; }
+.gap-item summary { display:flex; justify-content:space-between; align-items:center; cursor:pointer; gap:10px; font-size:15px; font-weight:500; min-height:32px; }
+.gap-n { background:#F3E3D3; color:#8A4B1F; border-radius:10px; padding:1px 10px; font-size:13px; font-weight:600; font-family:'JetBrains Mono',monospace; }
+.gap-item.urgent .gap-n { background:var(--error-bg); color:var(--error); }
+.gap-hint { font-size:13px; color:var(--ink-soft); margin:6px 0 6px; }
+.gap-row { display:grid; grid-template-columns:110px 96px 1fr; gap:4px 12px; font-size:14px; padding:6px 0; border-top:1px dashed var(--border); }
+.gap-row .d { font-family:'JetBrains Mono',monospace; font-size:13px; }
+.gap-row .sg { color:var(--gold); font-size:13px; }
+.empty { padding:22px; text-align:center; color:var(--ink-faint); font-size:14px; }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); }
+.tab { padding:9px 14px; font-size:14px; border:1px solid transparent; border-bottom:none; background:transparent; color:var(--ink-soft); font-weight:500; margin-bottom:-1px; border-radius:4px 4px 0 0; min-height:0; }
+.tab.active { background:var(--paper); border-color:var(--border); color:var(--navy); font-weight:600; }
+.tab .count { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ink-faint); margin-left:4px; }
+.tab-content { background:var(--paper); border:1px solid var(--border); border-top:none; border-radius:0 0 6px 6px; min-height:80px; }
+.prow { display:grid; grid-template-columns:1.3fr 0.9fr 1.3fr 1fr; gap:10px; padding:10px 16px; border-bottom:1px solid var(--border); font-size:14px; align-items:center; }
+.prow:last-child { border-bottom:none; }
+.prow.header { font-size:12px; color:var(--ink-faint); background:var(--cream); border-bottom:1px solid var(--border-strong); }
+.prow .name { font-weight:500; } .prow .m { color:var(--ink-soft); font-size:13px; }
+.prow .d { font-family:'JetBrains Mono',monospace; font-size:13px; } .prow .sg { color:var(--gold); font-size:13px; font-weight:500; }
+.pill { display:inline-block; font-size:12px; padding:1px 9px; border-radius:10px; white-space:nowrap; margin:1px 2px 1px 0; }
+.pill.scheduled { background:var(--warn-bg); color:var(--warn); } .pill.completed { background:var(--success-bg); color:var(--success); }
+.pill.cancelled { background:#F0EEEA; color:var(--ink-faint); } .pill.reschedule { background:var(--plum-tint); color:var(--plum); }
+.pill.overdue { background:var(--error-bg); color:var(--error); }
+footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:1.8; }
+@media (max-width:560px) {
+  .prow { grid-template-columns:1fr 1fr; } .prow.header { display:none; }
+  .gap-row { grid-template-columns:100px 1fr; } .gap-row .sg { grid-column:1 / -1; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="eyebrow">Team</div>
+      <h1>待補資料與病人清單</h1>
+      <div class="sub">還沒補齊的資料，以及目前所有病人的狀態</div>
+    </div>
+    <a class="back" id="backLink" href="index.html">← 回首頁</a>
+  </header>
+
+  <div class="bar">
+    <label for="doctor_key">通行碼</label>
+    <input type="password" id="doctor_key" placeholder="輸入後載入" autocomplete="off">
+    <button id="loadBtn">載入</button>
+  </div>
+  <div class="alert" id="alert"></div>
+
+  <div id="main" style="display:none">
+    <div class="meta-line">
+      <span id="asOf"></span>
+      <span class="links">
+        <a class="go" id="goPostop" href="postop.html">到術後追蹤頁補資料 →</a>
+        <button class="ghost" id="reloadBtn">重新整理</button>
+      </span>
+    </div>
+
+    <h2><span>待補資料</span><span class="s" id="gapSub"></span></h2>
+    <div class="gap-card" id="gaps"></div>
+
+    <h2><span>病人清單</span><span class="s">本系統全部病人</span></h2>
+    <div class="tabs" id="tabBar"></div>
+    <div class="tab-content" id="tabBody"></div>
+
+    <footer>
+      資料每 5 分鐘更新一次；剛補完的資料沒有出現變化時，請按「重新整理」。<br>
+      補資料請到術後追蹤頁，用手術日和姓名找到病人。
+    </footer>
+  </div>
+</div>
+
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzr5eDnHyyq2hWZJ1pD4x5z7h8LkabeZMNDcl6o1lWx0e3bE4CLDCkmqYCzPA1qagU2ug/exec';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+let DATA = null, TAB = 'pending';
+
+// 順序即顯示順序。第三欄是給團隊成員看的處理方式；第四欄 adminOnly 表示團隊碼無法自行處理
+const GAP_DEFS = [
+  ['overdue', '預定手術日已過、狀態仍是排定中', '已經開完刀的，請到術後追蹤頁登錄實際手術日，狀態才會變成已完成並計入手術量。還沒開刀的，請通知李醫師改期或取消。', false, true],
+  ['noPostop', '已完成手術、術後追蹤紀錄未建立', '到術後追蹤頁建立紀錄。未建立前不會進入成效統計。'],
+  ['airway', '氣道方式與拔管時間都空白', '到術後追蹤頁補氣道方式或拔管時間。'],
+  ['noDischarge', '術後超過 30 天仍無出院日', '確認是否仍住院，或到術後追蹤頁補出院日。'],
+  ['follow30', '出院滿 30 天、30 天再入院未填', '到術後追蹤頁「出院後再入院」填 30 天內再入院 是或否。'],
+  ['follow90', '出院滿 90 天、90 天再入院未填', '填 90 天內再入院 是或否。30 天與 90 天都填妥並存檔後會自動結案。'],
+  ['notClosed', '30 天與 90 天再入院已填、尚未結案', '在術後追蹤頁重新存檔一次即可。'],
+  ['urgency', '手術急迫性空白', '這一項要在手術預約頁修改，請通知李醫師。', true],
+];
+
+if (window.location.hash.startsWith('#k=')) $('doctor_key').value = decodeURIComponent(window.location.hash.slice(3));
+function syncKey() {
+  const v = $('doctor_key').value.trim(), h = v ? '#k=' + encodeURIComponent(v) : '';
+  if (v) history.replaceState(null, '', h);
+  $('backLink').href = 'index.html' + h; $('goPostop').href = 'postop.html' + h;
+}
+syncKey();
+
+function jsonp(params, timeoutMs = 45000) {
+  return new Promise((resolve, reject) => {
+    const cb = '_tg_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+    const s = document.createElement('script');
+    const t = setTimeout(() => { cleanup(); reject(new Error('查詢逾時，請再試一次')); }, timeoutMs);
+    function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = (d) => { cleanup(); resolve(d); };
+    s.onerror = () => { cleanup(); reject(new Error('連線失敗')); };
+    const usp = new URLSearchParams(params); usp.set('callback', cb);
+    s.src = APPS_SCRIPT_URL + '?' + usp.toString();
+    document.body.appendChild(s);
+  });
+}
+function showAlert(msg) { const a = $('alert'); a.textContent = msg || ''; a.classList.toggle('show', !!msg); }
+
+async function load(fresh) {
+  const key = $('doctor_key').value.trim();
+  if (!key) { showAlert('請輸入通行碼'); return; }
+  syncKey(); showAlert('');
+  $('loadBtn').disabled = true; $('reloadBtn').disabled = true; $('loadBtn').textContent = '載入中…';
+  try {
+    const q = { action: 'teamGaps', key: key }; if (fresh) q.fresh = '1';
+    const d = await jsonp(q);
+    if (!d || d.error) { $('main').style.display = 'none'; showAlert(d && d.error === 'unauthorized' ? '通行碼不正確。' : '載入失敗：' + (d ? d.error : '沒有回應')); return; }
+    DATA = d; $('main').style.display = ''; render();
+  } catch (err) { showAlert('載入失敗：' + err.message); }
+  finally { $('loadBtn').disabled = false; $('reloadBtn').disabled = false; $('loadBtn').textContent = '載入'; }
+}
+
+function pills(p) {
+  const od = p.overdue ? '<span class="pill overdue">已逾期</span>' : '';
+  if (p.status === '取消') return '<span class="pill cancelled">取消</span>';
+  if (p.status === '改期') return '<span class="pill reschedule">改期</span>' + od;
+  if (p.status === '已完成') return (p.closed ? '<span class="pill cancelled">已結案</span>' : '<span class="pill completed">已完成</span>') + (p.noPostop ? '<span class="pill reschedule">術後紀錄未建立</span>' : '');
+  if (p.status === '排定中') return '<span class="pill scheduled">排定中</span>' + od;
+  return '<span class="pill cancelled">—</span>';
+}
+
+function render() {
+  const G = DATA.dataGaps || {}, L = DATA.lists || {};
+  $('asOf').textContent = '資料時間 ' + (DATA.asOf || '—');
+  // --- 待補資料
+  const rows = GAP_DEFS.filter(([k]) => G[k] && G[k].length);
+  const total = rows.reduce((a, [k]) => a + G[k].length, 0);
+  $('gapSub').textContent = total ? '共 ' + total + ' 筆' : '全部完整';
+  $('gaps').innerHTML = rows.length ? rows.map(([k, label, hint, adminOnly, urgent]) =>
+    '<details class="gap-item' + (urgent ? ' urgent' : '') + '"' + (urgent ? ' open' : '') + '><summary><span>' + esc(label) + '</span><span class="gap-n">' + G[k].length + '</span></summary>' +
+    '<div class="gap-hint">' + esc(hint) + '</div>' +
+    G[k].slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(g =>
+      '<div class="gap-row"><span class="d">' + esc(g.date || '—') + '</span><span>' + esc(g.name) + '</span><span class="sg">' + esc(g.surgery || '—') + '</span></div>').join('') +
+    '</details>').join('') : '<div class="empty">目前沒有待補資料</div>';
+  // --- 病人清單
+  const tabs = [['pending', '待開刀'], ['inProgress', '進行中'], ['closed', '已結案']];
+  $('tabBar').innerHTML = tabs.map(([k, t]) => '<button type="button" class="tab' + (TAB === k ? ' active' : '') + '" data-tab="' + k + '">' + t + ' <span class="count">' + ((L[k] || []).length) + '</span></button>').join('');
+  const items = (L[TAB] || []).slice();
+  const dk = (p) => TAB === 'pending' ? (p.scheduledDate || '') : (p.actualDate || p.scheduledDate || '');
+  items.sort((a, b) => TAB === 'pending' ? dk(a).localeCompare(dk(b)) : dk(b).localeCompare(dk(a)));
+  $('tabBody').innerHTML = items.length ?
+    '<div class="prow header"><div>姓名／性別年齡</div><div>' + (TAB === 'pending' ? '預定手術日' : '實際手術日') + '</div><div>術式</div><div>狀態</div></div>' +
+    items.map(p => '<div class="prow"><div><span class="name">' + esc(p.name) + '</span><span class="m"> · ' + esc(p.gender || '') + ' ' + (p.age != null && p.age !== '' ? esc(p.age) + ' 歲' : '') + '</span></div>' +
+      '<div class="d">' + esc(dk(p) || '—') + '</div><div class="sg">' + esc(p.surgery || '—') + '</div><div>' + pills(p) + '</div></div>').join('')
+    : '<div class="empty">' + (TAB === 'pending' ? '目前沒有待開刀的病人' : TAB === 'inProgress' ? '目前沒有進行中的病人' : '目前沒有已結案的病人') + '</div>';
+}
+
+$('loadBtn').addEventListener('click', () => load(false));
+$('reloadBtn').addEventListener('click', () => load(true));
+$('doctor_key').addEventListener('keydown', (e) => { if (e.key === 'Enter') load(false); });
+$('tabBar').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { TAB = b.dataset.tab; render(); } });
+if ($('doctor_key').value) load(false);
+</script>
+</body>
+</html>
