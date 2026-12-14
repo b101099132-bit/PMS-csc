@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>病歷號名單 — 心臟外科手術病人管理系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --cream:#FAF7F2; --paper:#FFFFFF; --ink:#1A1A1A; --ink-soft:#5C5C5C; --ink-faint:#8A8580;
+  --teal:#1F5A5A; --gold:#A87B4D; --navy:#2C4866; --plum:#6B5876;
+  --border:#E8E2D5; --border-strong:#D4CDB8;
+  --success:#4A7A5A; --success-bg:#EDF3EE; --warn:#B8842D; --warn-bg:#FBF3DE;
+  --error:#B85450; --error-bg:#FBEFEE;
+}
+body { font-family:'Noto Sans TC',system-ui,sans-serif; background:var(--cream); color:var(--ink);
+  font-size:15px; line-height:1.6; padding:20px 16px 60px; -webkit-font-smoothing:antialiased; }
+.container { max-width:1000px; margin:0 auto; }
+header { margin:16px 0 22px; padding-bottom:20px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.eyebrow { font-size:11px; letter-spacing:0.3em; color:var(--gold); text-transform:uppercase; font-weight:500; margin-bottom:6px; }
+h1 { font-family:'Noto Serif TC',serif; font-size:23px; font-weight:600; }
+.sub { font-size:13px; color:var(--ink-soft); margin-top:4px; }
+a.back { font-size:13px; color:var(--teal); text-decoration:none; border:1px solid var(--border-strong); padding:7px 14px; border-radius:4px; background:var(--paper); }
+.bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:12px 14px; margin-bottom:14px; }
+.bar label { font-size:13px; color:var(--ink-soft); }
+input, select, button { font:inherit; }
+input[type=text], input[type=password], input[type=number], input[type=date], select {
+  border:1px solid var(--border-strong); border-radius:4px; padding:7px 10px; background:#fff; color:var(--ink); min-height:38px; }
+#doctor_key { flex:1; min-width:150px; font-family:'JetBrains Mono',monospace; }
+button { border:1px solid var(--teal); background:var(--teal); color:#fff; border-radius:4px; padding:7px 16px; cursor:pointer; min-height:38px; }
+button.ghost { background:var(--paper); color:var(--teal); }
+button:disabled { opacity:0.5; cursor:default; }
+.note { background:var(--warn-bg); border-left:3px solid var(--warn); padding:10px 14px; font-size:13.5px; border-radius:0 4px 4px 0; margin-bottom:14px; }
+.alert { display:none; background:var(--error-bg); border-left:3px solid var(--error); padding:10px 14px; font-size:14px; border-radius:0 4px 4px 0; margin-bottom:14px; }
+.alert.show { display:block; }
+.filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:14px; margin-bottom:14px; }
+.filters .f label { display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:4px; }
+.filters .f input, .filters .f select { width:100%; }
+.filters .chk { display:flex; align-items:center; gap:8px; font-size:14px; }
+.filters .chk input { width:18px; height:18px; }
+.stats { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.stat { flex:1; min-width:130px; background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:12px 14px; }
+.stat .v { font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:700; color:var(--teal); line-height:1.2; }
+.stat .l { font-size:12.5px; color:var(--ink-soft); }
+.stat.miss .v { color:var(--error); }
+.actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+.actions .hint { font-size:13px; color:var(--ink-soft); }
+.tbl-wrap { background:var(--paper); border:1px solid var(--border); border-radius:6px; overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:14px; min-width:720px; }
+th { text-align:left; font-size:12.5px; font-weight:600; color:var(--ink-soft); background:#F6F2EA; padding:9px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+td { padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:middle; }
+tr:last-child td { border-bottom:none; }
+td.num, th.num { font-family:'JetBrains Mono',monospace; white-space:nowrap; }
+td.surg { color:var(--ink-soft); font-size:13px; max-width:260px; }
+td .mrn { width:120px; font-family:'JetBrains Mono',monospace; }
+td .mrn.empty { border-color:var(--error); background:var(--error-bg); }
+td .rowbtn { padding:5px 12px; min-height:34px; font-size:13px; }
+td .use { background:none; border:none; color:var(--gold); text-decoration:underline; padding:0 4px; min-height:0; font-size:12.5px; }
+td .st { font-size:12.5px; margin-left:6px; }
+td .st.ok { color:var(--success); } td .st.bad { color:var(--error); }
+.tag { display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:10px; background:#F1EEE8; color:var(--ink-soft); white-space:nowrap; }
+.empty-msg { padding:28px; text-align:center; color:var(--ink-faint); }
+footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:1.8; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="eyebrow">Admin only</div>
+      <h1>病歷號名單</h1>
+      <div class="sub">補登病歷號，依年齡與手術日期篩選後匯出名單</div>
+    </div>
+    <a class="back" id="backLink" href="index.html">← 回首頁</a>
+  </header>
+
+  <div class="bar">
+    <label for="doctor_key">管理員通行碼</label>
+    <input type="password" id="doctor_key" placeholder="輸入後載入" autocomplete="off">
+    <button id="loadBtn">載入</button>
+  </div>
+
+  <div class="alert" id="alert"></div>
+
+  <div class="note">匯出的檔案只有「病歷號」和「手術日」兩欄，不含姓名與任何臨床資料。請經院內管道交付，不要用 LINE 或私人信箱傳送。</div>
+
+  <div id="main" style="display:none">
+    <div class="filters">
+      <div class="f"><label for="f_age">年齡下限（手術當天，歲）</label><input type="number" id="f_age" min="0" max="120" step="1" value="70"></div>
+      <div class="f"><label for="f_from">手術日 起</label><input type="date" id="f_from"></div>
+      <div class="f"><label for="f_to">手術日 迄</label><input type="date" id="f_to"></div>
+      <div class="f"><label for="f_cat">手術類別</label>
+        <select id="f_cat">
+          <option value="cardiac" selected>心臟手術（不含主動脈支架）</option>
+          <option value="all">全部</option>
+          <option value="stent">只看主動脈支架</option>
+        </select></div>
+      <div class="f chk"><input type="checkbox" id="f_reop" checked><label for="f_reop">同一住院再次手術不重複列</label></div>
+      <div class="f chk"><input type="checkbox" id="f_miss"><label for="f_miss">只看缺病歷號的</label></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="v" id="s_total">0</div><div class="l">符合條件</div></div>
+      <div class="stat"><div class="v" id="s_has">0</div><div class="l">已有病歷號</div></div>
+      <div class="stat miss"><div class="v" id="s_miss">0</div><div class="l">缺病歷號</div></div>
+      <div class="stat"><div class="v" id="s_noage">0</div><div class="l">年齡不明（未列入）</div></div>
+    </div>
+
+    <div class="actions">
+      <button id="csvBtn">匯出名單（病歷號、手術日）</button>
+      <button class="ghost" id="reloadBtn">重新載入</button>
+      <span class="hint" id="csvHint"></span>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>手術日</th><th>姓名</th><th class="num">年齡</th><th>類別</th><th>術式</th><th>病歷號</th><th></th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty-msg" id="emptyMsg" style="display:none">沒有符合條件的病人</div>
+    </div>
+
+    <footer>
+      名單範圍：病人主檔中手術狀態為「已完成」的病人；已取消與尚未手術者不列入。歷史背景表（團隊成立前的彙總資料）不在此頁。<br>
+      年齡以手術當天計算；沒有生日的病人使用主檔的年齡欄。<br>
+      金色「帶入」是從舊的紙本主鍵推出的病歷號，按「儲存」才會寫入。
+    </footer>
+  </div>
+</div>
+
+<script>
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzr5eDnHyyq2hWZJ1pD4x5z7h8LkabeZMNDcl6o1lWx0e3bE4CLDCkmqYCzPA1qagU2ug/exec';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const norm = (v) => String(v == null ? '' : v).replace(/[^0-9A-Za-z]/g, '').slice(0, 12);
+let ROWS = [];
+
+if (window.location.hash.startsWith('#k=')) $('doctor_key').value = decodeURIComponent(window.location.hash.slice(3));
+function syncKey() {
+  const v = $('doctor_key').value.trim();
+  if (v) history.replaceState(null, '', '#k=' + encodeURIComponent(v));
+  $('backLink').href = v ? 'index.html#k=' + encodeURIComponent(v) : 'index.html';
+}
+syncKey();
+
+function jsonp(params, timeoutMs = 40000) {
+  return new Promise((resolve, reject) => {
+    const cb = '_mrn_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+    const s = document.createElement('script');
+    const t = setTimeout(() => { cleanup(); reject(new Error('查詢逾時，請再試一次')); }, timeoutMs);
+    function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = (d) => { cleanup(); resolve(d); };
+    s.onerror = () => { cleanup(); reject(new Error('連線失敗')); };
+    const usp = new URLSearchParams(params); usp.set('callback', cb);
+    s.src = APPS_SCRIPT_URL + '?' + usp.toString();
+    document.body.appendChild(s);
+  });
+}
+
+function showAlert(msg) { const a = $('alert'); a.textContent = msg || ''; a.classList.toggle('show', !!msg); }
+
+async function load() {
+  const key = $('doctor_key').value.trim();
+  if (!key) { showAlert('請輸入管理員通行碼'); return null; }
+  syncKey(); showAlert('');
+  $('loadBtn').disabled = true; $('loadBtn').textContent = '載入中…';
+  try {
+    const d = await jsonp({ action: 'mrnList', key: key });
+    if (!d || d.error) {
+      $('main').style.display = 'none';
+      showAlert(d && d.error === 'unauthorized' ? '這個頁面只有管理員通行碼可以使用。' : '載入失敗：' + (d ? d.error : '沒有回應'));
+      return null;
+    }
+    ROWS = d.list || [];
+    $('main').style.display = '';
+    render();
+    return ROWS;
+  } catch (err) {
+    showAlert('載入失敗：' + err.message);
+    return null;
+  } finally {
+    $('loadBtn').disabled = false; $('loadBtn').textContent = '載入';
+  }
+}
+
+function filtered() {
+  const minAge = parseInt($('f_age').value, 10);
+  const from = $('f_from').value, to = $('f_to').value, cat = $('f_cat').value;
+  const noReop = $('f_reop').checked, missOnly = $('f_miss').checked;
+  let noAge = 0;
+  const out = ROWS.filter(r => {
+    if (r.status !== '已完成') return false;
+    if (cat === 'cardiac' && r.cat === '主動脈支架') return false;
+    if (cat === 'stent' && r.cat !== '主動脈支架') return false;
+    if (noReop && r.reop) return false;
+    if (from && (!r.date || r.date < from)) return false;
+    if (to && (!r.date || r.date > to)) return false;
+    if (!isNaN(minAge) && minAge > 0) {
+      if (r.age === '' || r.age == null) { noAge++; return false; }
+      if (Number(r.age) < minAge) return false;
+    }
+    if (missOnly && r.mrn) return false;
+    return true;
+  });
+  out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.name.localeCompare(b.name));
+  return { rows: out, noAge: noAge };
+}
+
+function render() {
+  const f = filtered(), rows = f.rows;
+  const has = rows.filter(r => r.mrn).length;
+  $('s_total').textContent = rows.length;
+  $('s_has').textContent = has;
+  $('s_miss').textContent = rows.length - has;
+  $('s_noage').textContent = f.noAge;
+  $('csvBtn').disabled = has === 0;
+  $('csvHint').textContent = rows.length - has > 0 ? '缺病歷號的 ' + (rows.length - has) + ' 筆不會出現在匯出檔裡' : '';
+  $('emptyMsg').style.display = rows.length ? 'none' : '';
+  $('tbody').innerHTML = rows.map(r => {
+    const i = ROWS.indexOf(r);
+    const guess = (!r.mrn && r.guess) ? '<button class="use" data-use="' + i + '">帶入 ' + esc(r.guess) + '</button>' : '';
+    return '<tr>' +
+      '<td class="num">' + esc(r.date || '—') + '</td>' +
+      '<td>' + esc(r.name) + (r.reop ? ' <span class="tag">再次手術</span>' : '') + '</td>' +
+      '<td class="num">' + esc(r.age === '' ? '—' : r.age) + '</td>' +
+      '<td><span class="tag">' + esc(r.cat) + '</span></td>' +
+      '<td class="surg">' + esc(r.surgery) + '</td>' +
+      '<td><input type="text" class="mrn' + (r.mrn ? '' : ' empty') + '" inputmode="numeric" maxlength="12" autocomplete="off" data-i="' + i + '" value="' + esc(r.mrn) + '">' + guess + '</td>' +
+      '<td><button class="ghost rowbtn" data-save="' + i + '">儲存</button><span class="st" data-st="' + i + '"></span></td>' +
+      '</tr>';
+  }).join('');
+}
+
+async function saveRow(i) {
+  const r = ROWS[i]; if (!r) return;
+  const inp = document.querySelector('input.mrn[data-i="' + i + '"]');
+  const st = document.querySelector('[data-st="' + i + '"]');
+  const btn = document.querySelector('[data-save="' + i + '"]');
+  const v = norm(inp.value);
+  inp.value = v;
+  if (v === r.mrn) { st.className = 'st'; st.textContent = '未變更'; return; }
+  if (!v && !confirmClear(r)) return;
+  btn.disabled = true; st.className = 'st'; st.textContent = '儲存中…';
+  try {
+    const fd = new FormData();
+    fd.append('action', 'saveMrn'); fd.append('key', $('doctor_key').value.trim());
+    fd.append('pk', r.pk); fd.append('mrn', v);
+    await fetch(APPS_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: fd });
+    // 寫入無法直接讀回結果，重新查一次確認
+    const d = await jsonp({ action: 'mrnList', key: $('doctor_key').value.trim() });
+    const fresh = d && d.list ? d.list.filter(x => x.pk === r.pk)[0] : null;
+    if (fresh && fresh.mrn === v) {
+      ROWS = d.list; render();
+      const st2 = document.querySelector('[data-st="' + ROWS.indexOf(fresh) + '"]');
+      if (st2) { st2.className = 'st ok'; st2.textContent = '已儲存'; }
+    } else {
+      st.className = 'st bad'; st.textContent = '未確認寫入，請重新載入後檢查';
+      btn.disabled = false;
+    }
+  } catch (err) {
+    st.className = 'st bad'; st.textContent = '失敗：' + err.message; btn.disabled = false;
+  }
+}
+// 清除既有病歷號時的二次確認（不使用瀏覽器對話框：第一次按顯示提示，再按一次才清除）
+const _clearArmed = {};
+function confirmClear(r) {
+  if (_clearArmed[r.pk]) { delete _clearArmed[r.pk]; return true; }
+  _clearArmed[r.pk] = true;
+  const st = document.querySelector('[data-st="' + ROWS.indexOf(r) + '"]');
+  if (st) { st.className = 'st bad'; st.textContent = '將清除病歷號，再按一次儲存確認'; }
+  return false;
+}
+
+function exportCsv() {
+  const rows = filtered().rows.filter(r => r.mrn);
+  if (!rows.length) return;
+  // 病歷號以 ="…" 包住，Excel 開啟時保留開頭的 0
+  const lines = ['病歷號,手術日'].concat(rows.map(r => '="' + r.mrn + '",' + r.date));
+  const a = document.createElement('a');
+  const today = new Date(); const pad = (n) => String(n).padStart(2, '0');
+  const stamp = today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
+  const age = parseInt($('f_age').value, 10);
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'MRN_list_' + (age > 0 ? 'age' + age + '_' : '') + stamp + '.csv';   // 檔名用英數，避免部分瀏覽器丟掉中文檔名
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+$('loadBtn').addEventListener('click', load);
+$('reloadBtn').addEventListener('click', load);
+$('doctor_key').addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
+['f_age', 'f_from', 'f_to', 'f_cat', 'f_reop', 'f_miss'].forEach(id => { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
+$('csvBtn').addEventListener('click', exportCsv);
+$('tbody').addEventListener('click', (e) => {
+  const s = e.target.closest('[data-save]'); if (s) { saveRow(parseInt(s.dataset.save, 10)); return; }
+  const u = e.target.closest('[data-use]');
+  if (u) { const i = parseInt(u.dataset.use, 10); const inp = document.querySelector('input.mrn[data-i="' + i + '"]'); if (inp && ROWS[i]) { inp.value = ROWS[i].guess; inp.classList.remove('empty'); } }
+});
+$('tbody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('mrn')) saveRow(parseInt(e.target.dataset.i, 10)); });
+if ($('doctor_key').value) load();
+</script>
+</body>
+</html>

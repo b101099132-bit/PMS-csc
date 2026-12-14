@@ -369,6 +369,16 @@ footer .clinic {
       <div class="card-arrow">→</div>
     </a>
 
+    <a class="card" data-color="teal" href="mrn-list.html" id="card-mrn">
+      <div class="card-head">
+        <span class="card-tag">12 · 名單</span>
+        <span class="card-role">管理</span>
+      </div>
+      <div class="card-title">病歷號名單</div>
+      <p class="card-desc">補登與更正病歷號，依年齡與手術日期篩選後匯出只含病歷號與手術日的名單，供院內健保與行政查核使用。僅管理員可用。</p>
+      <div class="card-arrow">→</div>
+    </a>
+
     <a class="card" data-color="sage" href="edu/index.html" id="card-edu">
       <div class="card-head">
         <span class="card-tag">08 · 衛教</span>
@@ -397,7 +407,7 @@ if (window.location.hash.startsWith('#k=')) {
 // 更新所有需要通行碼的連結
 function updateLinks() {
   const v = $('doctor_key').value.trim();
-  ['card-surgery', 'card-recovery', 'card-perfusion', 'card-postop', 'card-dashboard', 'card-risk', 'card-study', 'card-audit', 'card-stent24', 'card-dispatch'].forEach(id => {
+  ['card-surgery', 'card-recovery', 'card-perfusion', 'card-postop', 'card-dashboard', 'card-risk', 'card-study', 'card-audit', 'card-stent24', 'card-dispatch', 'card-mrn'].forEach(id => {
     const card = $(id);
     // 第一次執行時存下原始 URL，之後不再讀已被加 hash 的版本
     let base = card.getAttribute('data-base');
@@ -417,7 +427,7 @@ $('doctor_key').addEventListener('change', updateLinks);
 
 // ★2026-09-26 依通行碼權限顯示卡片：團隊碼只顯示急診收案／恢復室／術後追蹤；管理員碼顯示全部
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzr5eDnHyyq2hWZJ1pD4x5z7h8LkabeZMNDcl6o1lWx0e3bE4CLDCkmqYCzPA1qagU2ug/exec';
-const ADMIN_ONLY = ['card-dashboard', 'card-risk', 'card-study'];
+const ADMIN_ONLY = ['card-dashboard', 'card-risk', 'card-study', 'card-mrn'];   // ★2026-12-14 病歷號名單僅管理員
 let _roleTimer = null;
 function applyRole(role) {
   ADMIN_ONLY.forEach(id => { const c = $(id); if (c) c.style.display = role === 'team' ? 'none' : ''; });
