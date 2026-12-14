@@ -48,6 +48,11 @@ button:disabled { opacity:0.5; cursor:default; }
 .stat .v { font-family:'JetBrains Mono',monospace; font-size:24px; font-weight:700; color:var(--teal); line-height:1.2; }
 .stat .l { font-size:12.5px; color:var(--ink-soft); }
 .stat.miss .v { color:var(--error); }
+.cols { display:flex; gap:6px 16px; align-items:center; flex-wrap:wrap; background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:14px; }
+.cols .cols-t { font-size:12.5px; color:var(--ink-soft); margin-right:4px; }
+.cols label { display:inline-flex; align-items:center; gap:6px; min-height:32px; cursor:pointer; }
+.cols input { width:18px; height:18px; }
+.note.strong { background:var(--error-bg); border-left-color:var(--error); }
 .actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
 .actions .hint { font-size:13px; color:var(--ink-soft); }
 .tbl-wrap { background:var(--paper); border:1px solid var(--border); border-radius:6px; overflow-x:auto; }
@@ -87,7 +92,7 @@ footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:
 
   <div class="alert" id="alert"></div>
 
-  <div class="note">匯出的檔案只有「病歷號」和「手術日」兩欄，不含姓名與任何臨床資料。請經院內管道交付，不要用 LINE 或私人信箱傳送。</div>
+  <div class="note" id="exportNote">匯出的檔案只包含下方勾選的欄位。請經院內管道交付，不要用 LINE 或私人信箱傳送。</div>
 
   <div id="main" style="display:none">
     <div class="filters">
@@ -118,8 +123,18 @@ footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:
       <div class="stat"><div class="v" id="s_noage">0</div><div class="l">年齡不明（未列入）</div></div>
     </div>
 
+    <div class="cols" id="colBox">
+      <span class="cols-t">匯出欄位</span>
+      <label><input type="checkbox" data-col="date" checked>手術日</label>
+      <label><input type="checkbox" data-col="name">姓名</label>
+      <label><input type="checkbox" data-col="age">年齡</label>
+      <label><input type="checkbox" data-col="cat">類別</label>
+      <label><input type="checkbox" data-col="surgery">術式</label>
+      <label><input type="checkbox" data-col="mrn" checked>病歷號</label>
+    </div>
+
     <div class="actions">
-      <button id="csvBtn">匯出名單（病歷號、手術日）</button>
+      <button id="csvBtn">匯出名單</button>
       <button class="ghost" id="reloadBtn">重新載入</button>
       <span class="hint" id="csvHint"></span>
     </div>
@@ -237,8 +252,15 @@ function render() {
   $('s_has').textContent = has;
   $('s_miss').textContent = rows.length - has;
   $('s_noage').textContent = f.noAge;
-  $('csvBtn').disabled = has === 0;
-  $('csvHint').textContent = rows.length - has > 0 ? '缺病歷號的 ' + (rows.length - has) + ' 筆不會出現在匯出檔裡' : '';
+  const cols = exportCols(), needMrn = cols.indexOf('mrn') >= 0;
+  const nExport = needMrn ? has : rows.length;
+  $('csvBtn').disabled = nExport === 0 || cols.length === 0;
+  $('csvBtn').textContent = '匯出名單（' + nExport + ' 筆）';
+  $('csvHint').textContent = cols.length === 0 ? '請至少勾選一個匯出欄位'
+    : (needMrn && rows.length - has > 0 ? '缺病歷號的 ' + (rows.length - has) + ' 筆不會出現在匯出檔裡' : '');
+  const withName = cols.indexOf('name') >= 0;
+  $('exportNote').classList.toggle('strong', withName);
+  $('exportNote').textContent = (withName ? '匯出檔會包含病人姓名，請確認收件單位確實需要。' : '匯出的檔案只包含下方勾選的欄位。') + '請經院內管道交付，不要用 LINE 或私人信箱傳送。';
   $('emptyMsg').style.display = rows.length ? 'none' : '';
   $('tbody').innerHTML = rows.map(r => {
     const i = ROWS.indexOf(r);
@@ -297,11 +319,28 @@ function confirmClear(r) {
   return false;
 }
 
+// 匯出欄位：順序固定為 手術日、姓名、年齡、類別、術式、病歷號
+const COL_DEFS = [['date', '手術日'], ['name', '姓名'], ['age', '年齡'], ['cat', '類別'], ['surgery', '術式'], ['mrn', '病歷號']];
+function exportCols() {
+  const on = {}; document.querySelectorAll('#colBox input[data-col]').forEach(c => { on[c.dataset.col] = c.checked; });
+  return COL_DEFS.map(d => d[0]).filter(k => on[k]);
+}
+function csvCell(v) {
+  let t = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;                 // 避免試算表把內容當公式
+  return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
 function exportCsv() {
-  const rows = filtered().rows.filter(r => r.mrn);
+  const cols = exportCols(); if (!cols.length) return;
+  const needMrn = cols.indexOf('mrn') >= 0;
+  const rows = filtered().rows.filter(r => !needMrn || r.mrn);   // 有勾病歷號時，缺病歷號的不匯出
   if (!rows.length) return;
-  // 病歷號以 ="…" 包住，Excel 開啟時保留開頭的 0
-  const lines = ['病歷號,手術日'].concat(rows.map(r => '="' + r.mrn + '",' + r.date));
+  const label = {}; COL_DEFS.forEach(d => { label[d[0]] = d[1]; });
+  const cell = (r, k) => k === 'mrn' ? '="' + r.mrn + '"'       // 病歷號以 ="…" 包住，Excel 開啟時保留開頭的 0
+    : k === 'name' ? csvCell(r.hist ? '' : r.name)             // 平台建立前的病人沒有姓名
+    : k === 'age' ? csvCell(r.age === '' || r.age == null ? '' : r.age)
+    : csvCell(r[k]);
+  const lines = [cols.map(k => label[k]).join(',')].concat(rows.map(r => cols.map(k => cell(r, k)).join(',')));
   const a = document.createElement('a');
   const today = new Date(); const pad = (n) => String(n).padStart(2, '0');
   const stamp = today.getFullYear() + pad(today.getMonth() + 1) + pad(today.getDate());
@@ -316,6 +355,7 @@ $('loadBtn').addEventListener('click', load);
 $('reloadBtn').addEventListener('click', load);
 $('doctor_key').addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
 ['f_age', 'f_from', 'f_to', 'f_cat', 'f_reop', 'f_miss', 'f_hist'].forEach(id => { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
+$('colBox').addEventListener('change', render);
 $('csvBtn').addEventListener('click', exportCsv);
 $('tbody').addEventListener('click', (e) => {
   const s = e.target.closest('[data-save]'); if (s) { saveRow(parseInt(s.dataset.save, 10)); return; }
