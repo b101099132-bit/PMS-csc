@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>資料檢索匯出 — 心臟外科手術病人管理系統</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --cream:#FAF7F2; --paper:#FFFFFF; --ink:#1A1A1A; --ink-soft:#5C5C5C; --ink-faint:#8A8580;
+  --teal:#1F5A5A; --gold:#A87B4D; --navy:#2C4866; --plum:#6B5876;
+  --border:#E8E2D5; --border-strong:#D4CDB8;
+  --warn:#B8842D; --warn-bg:#FBF3DE; --error:#B85450; --error-bg:#FBEFEE;
+}
+body { font-family:'Noto Sans TC',system-ui,sans-serif; background:var(--cream); color:var(--ink);
+  font-size:15px; line-height:1.6; padding:20px 16px 60px; -webkit-font-smoothing:antialiased; }
+.container { max-width:1000px; margin:0 auto; }
+header { margin:16px 0 22px; padding-bottom:20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.eyebrow { font-size:11px; letter-spacing:0.3em; color:var(--gold); text-transform:uppercase; font-weight:500; margin-bottom:6px; }
+h1 { font-family:'Noto Serif TC',serif; font-size:23px; font-weight:600; }
+.sub { font-size:13px; color:var(--ink-soft); margin-top:4px; }
+h2 { font-family:'Noto Serif TC',serif; font-size:17px; font-weight:600; margin:22px 0 10px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+h2 .s { font-family:'Noto Sans TC',sans-serif; font-size:13px; font-weight:400; color:var(--ink-soft); }
+a.back { font-size:13px; color:var(--teal); text-decoration:none; border:1px solid var(--border-strong); padding:7px 14px; border-radius:4px; background:var(--paper); }
+.bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:12px 14px; margin-bottom:14px; }
+.bar label { font-size:13px; color:var(--ink-soft); }
+input, select, button { font:inherit; }
+input[type=text], input[type=password], input[type=number], input[type=date], input[type=search], select {
+  border:1px solid var(--border-strong); border-radius:4px; padding:7px 10px; background:#fff; color:var(--ink); min-height:38px; }
+#doctor_key { flex:1; min-width:150px; font-family:'JetBrains Mono',monospace; }
+button { border:1px solid var(--teal); background:var(--teal); color:#fff; border-radius:4px; padding:7px 16px; cursor:pointer; min-height:38px; }
+button.ghost { background:var(--paper); color:var(--teal); }
+button.mini { padding:2px 10px; min-height:28px; font-size:12.5px; }
+button:disabled { opacity:0.5; cursor:default; }
+.alert { display:none; background:var(--error-bg); border-left:3px solid var(--error); padding:10px 14px; font-size:14px; border-radius:0 4px 4px 0; margin-bottom:14px; }
+.alert.show { display:block; }
+.note { background:var(--warn-bg); border-left:3px solid var(--warn); padding:10px 14px; font-size:13.5px; border-radius:0 4px 4px 0; margin-bottom:14px; }
+.panel { background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:14px; }
+.filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+.f label { display:block; font-size:12.5px; color:var(--ink-soft); margin-bottom:4px; }
+.f input, .f select { width:100%; }
+.chk { display:flex; align-items:center; gap:8px; font-size:14px; }
+.chk input { width:18px; height:18px; flex:none; }
+.stats { display:flex; gap:12px; flex-wrap:wrap; margin:14px 0; }
+.stat { flex:1; min-width:120px; background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:10px 14px; }
+.stat .v { font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:700; color:var(--teal); line-height:1.2; }
+.stat .l { font-size:12.5px; color:var(--ink-soft); }
+.colbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+.colbar input[type=search] { flex:1; min-width:180px; }
+.grp { background:var(--paper); border:1px solid var(--border); border-radius:6px; margin-bottom:8px; }
+.grp > summary { list-style:none; cursor:pointer; padding:10px 14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.grp > summary::-webkit-details-marker { display:none; }
+.grp > summary .t { font-weight:600; flex:1; min-width:160px; }
+.grp > summary .n { font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--ink-soft); }
+.grp > summary input { width:18px; height:18px; }
+.grp .cols { padding:4px 14px 12px; display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:2px 14px; border-top:1px dashed var(--border); }
+.grp .cols label { display:flex; gap:7px; align-items:flex-start; font-size:13.5px; padding:3px 0; cursor:pointer; line-height:1.4; }
+.grp .cols input { margin-top:2px; width:16px; height:16px; flex:none; }
+.grp .cols .dt { font-size:11px; color:var(--plum); background:#EFEAF2; border-radius:8px; padding:0 6px; margin-left:4px; }
+.grp .cols .empty { color:var(--ink-faint); }
+.grp .acts { padding:8px 14px 0; display:flex; gap:8px; flex-wrap:wrap; border-top:1px dashed var(--border); }
+.pii { color:var(--error); }
+.actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:16px 0; }
+.actions .hint { font-size:13px; color:var(--ink-soft); }
+.prev { overflow-x:auto; background:var(--paper); border:1px solid var(--border); border-radius:6px; }
+.prev table { border-collapse:collapse; font-size:12.5px; }
+.prev th, .prev td { padding:5px 8px; border-bottom:1px solid var(--border); white-space:nowrap; text-align:left; }
+.prev th { background:#F6F2EA; color:var(--ink-soft); font-weight:600; }
+footer { margin-top:22px; font-size:12.5px; color:var(--ink-faint); line-height:1.8; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="eyebrow">Admin only</div>
+      <h1>資料檢索匯出</h1>
+      <div class="sub">依條件篩選病人、勾選欄位，下載成 Excel</div>
+    </div>
+    <a class="back" id="backLink" href="index.html">← 回首頁</a>
+  </header>
+
+  <div class="bar">
+    <label for="doctor_key">管理員通行碼</label>
+    <input type="password" id="doctor_key" placeholder="輸入後載入" autocomplete="off">
+    <button id="loadBtn">載入</button>
+  </div>
+  <div class="alert" id="alert"></div>
+
+  <div id="main" style="display:none">
+    <div class="note" id="piiNote">匯出檔預設不含姓名與病歷號。檔案存在自己的電腦，不要用 LINE 或私人信箱傳出去。</div>
+
+    <h2><span>篩選病人</span><span class="s" id="asOf"></span></h2>
+    <div class="panel">
+      <div class="filters">
+        <div class="f"><label for="f_from">手術日 起</label><input type="date" id="f_from"></div>
+        <div class="f"><label for="f_to">手術日 迄</label><input type="date" id="f_to"></div>
+        <div class="f"><label for="f_cat">手術類別</label>
+          <select id="f_cat">
+            <option value="all" selected>全部</option>
+            <option value="cardiac">心臟手術（不含主動脈支架）</option>
+            <option value="cabg_only">CABG（單純）</option>
+            <option value="cabg_any">CABG（含合併瓣膜）</option>
+            <option value="c:CABG+瓣膜">CABG＋瓣膜</option>
+            <option value="c:瓣膜">瓣膜</option>
+            <option value="c:主動脈手術">主動脈手術（開胸）</option>
+            <option value="stent">主動脈支架</option>
+            <option value="c:其他">其他</option>
+          </select></div>
+        <div class="f"><label for="f_mics">途徑</label>
+          <select id="f_mics"><option value="all" selected>全部</option><option value="mics">只看微創</option><option value="open">只看非微創</option></select></div>
+        <div class="f"><label for="f_amin">年齡 下限</label><input type="number" id="f_amin" min="0" max="120" placeholder="不限"></div>
+        <div class="f"><label for="f_amax">年齡 上限</label><input type="number" id="f_amax" min="0" max="120" placeholder="不限"></div>
+      </div>
+      <div class="filters" style="margin-top:12px">
+        <div class="chk"><input type="checkbox" id="f_reop" checked><label for="f_reop">同一住院再次手術不列</label></div>
+        <div class="chk"><input type="checkbox" id="f_hist"><label for="f_hist">包含平台建立前的病人（只有歷史背景表的欄位）</label></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="v" id="s_rows">0</div><div class="l">符合條件的病人</div></div>
+      <div class="stat"><div class="v" id="s_cols">0</div><div class="l">已選欄位</div></div>
+      <div class="stat"><div class="v" id="s_hist">0</div><div class="l">其中平台建立前</div></div>
+    </div>
+
+    <h2><span>選擇欄位</span><span class="s">每組可展開單選；欄位名稱即試算表的表頭</span></h2>
+    <div class="colbar">
+      <input type="search" id="colSearch" placeholder="搜尋欄位名稱，例如 拔管、Crea、CPB">
+      <button class="ghost mini" id="allOff">全部取消</button>
+    </div>
+    <div class="chk" style="margin-bottom:10px"><input type="checkbox" id="opt_hours" checked><label for="opt_hours">時刻欄位另附「距離開手術室幾小時」</label></div>
+    <div id="groups"></div>
+
+    <div class="actions">
+      <button id="xlsxBtn">下載 Excel</button>
+      <button class="ghost" id="reloadBtn">重新載入資料</button>
+      <span class="hint" id="xlsxHint"></span>
+    </div>
+
+    <h2><span>預覽</span><span class="s">前 8 位、前 14 欄</span></h2>
+    <div class="prev" id="prev"></div>
+
+    <footer>
+      病人範圍：病人主檔中手術狀態為「已完成」者，一人一列；同一病人在各表有多筆紀錄時取最後一筆。病人經驗問卷只含有填「病人PK」的問卷。<br>
+      ERAS 核心查核欄位是即時計算的結果（含自動判定項目），和查核頁看到的一致。<br>
+      「距離開手術室幾小時」以抵達恢復室時間為準，沒有恢復室紀錄者用抵達加護病房時間（2026-11-14 指標口徑）。<br>
+      電話、Email、LINE、生日、身分證、緊急聯絡人等欄位不會出現在這裡。
+    </footer>
+  </div>
+</div>
+
+<script src="lib/xlsx.mini.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzr5eDnHyyq2hWZJ1pD4x5z7h8LkabeZMNDcl6o1lWx0e3bE4CLDCkmqYCzPA1qagU2ug/exec';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const STORE = 'pms_rx_cols_v1';
+  let DATA = null;
+
+  // 基本欄位（b.*）；pii 欄位預設不勾、不記住
+  const BASE = [
+    { k: 'seq', h: '序號', d: '依手術日排序的流水號，每次匯出重新編號', fixed: true },
+    { k: 'src', h: '資料來源', d: '平台／平台建立前（歷史背景表）', on: true },
+    { k: 'date', h: '手術日', d: '實際手術日 yyyy-MM-dd', on: true },
+    { k: 'age', h: '年齡', d: '手術當天年齡（有生日者自行計算，否則用主檔年齡欄）', on: true },
+    { k: 'gender', h: '性別', d: '', on: true },
+    { k: 'cat', h: '手術類別', d: '與儀表板相同的六類：CABG、CABG+瓣膜、瓣膜、主動脈手術、主動脈支架、其他', on: true },
+    { k: 'mics', h: '微創', d: '1＝術式含 MICS／微創字樣', on: true },
+    { k: 'surgery', h: '術式', d: '主檔術式＋補述', on: true },
+    { k: 'reop', h: '同住院再次手術', d: '1＝此筆為同一住院的再次手術', on: false },
+    { k: 'ref', h: '離開手術室時刻', d: '以抵達恢復室時間代替；無恢復室紀錄者用抵達加護病房', on: false },
+    { k: 'refSrc', h: '離開手術室時刻來源', d: '抵達恢復室／抵達加護病房', on: false },
+    { k: 'name', h: '姓名', d: '個資', pii: true },
+    { k: 'mrn', h: '病歷號', d: '個資', pii: true }
+  ];
+
+  if (window.location.hash.startsWith('#k=')) $('doctor_key').value = decodeURIComponent(window.location.hash.slice(3));
+  function syncKey() { const v = $('doctor_key').value.trim(); if (v) history.replaceState(null, '', '#k=' + encodeURIComponent(v)); $('backLink').href = v ? 'index.html#k=' + encodeURIComponent(v) : 'index.html'; }
+  syncKey();
+  function showAlert(m) { const a = $('alert'); a.textContent = m || ''; a.classList.toggle('show', !!m); }
+
+  function jsonp(params, timeoutMs = 90000) {
+    return new Promise((resolve, reject) => {
+      const cb = '_rx_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      const s = document.createElement('script');
+      const t = setTimeout(() => { cleanup(); reject(new Error('查詢逾時，請再試一次')); }, timeoutMs);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = (d) => { cleanup(); resolve(d); };
+      s.onerror = () => { cleanup(); reject(new Error('連線失敗')); };
+      const usp = new URLSearchParams(params); usp.set('callback', cb);
+      s.src = APPS_SCRIPT_URL + '?' + usp.toString();
+      document.body.appendChild(s);
+    });
+  }
+
+  async function load() {
+    const key = $('doctor_key').value.trim();
+    if (!key) { showAlert('請輸入管理員通行碼'); return; }
+    syncKey(); showAlert('');
+    $('loadBtn').disabled = true; $('reloadBtn').disabled = true; $('loadBtn').textContent = '載入中…';
+    try {
+      const d = await jsonp({ action: 'researchExport', key: key });
+      if (!d || d.error) { $('main').style.display = 'none'; showAlert(d && d.error === 'unauthorized' ? '這個頁面只有管理員通行碼可以使用。' : '載入失敗：' + (d ? d.error : '沒有回應')); return; }
+      DATA = d; $('main').style.display = ''; $('asOf').textContent = '資料時間 ' + (d.asOf || '—');
+      buildGroups(); render();
+    } catch (err) { showAlert('載入失敗：' + err.message); }
+    finally { $('loadBtn').disabled = false; $('reloadBtn').disabled = false; $('loadBtn').textContent = '載入'; }
+  }
+
+  // ---------- 欄位勾選 ----------
+  function loadSaved() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+  function saveSel() {
+    try {
+      const sel = {}; document.querySelectorAll('#groups input[data-col]').forEach(c => { if (c.checked && !c.dataset.pii) sel[c.dataset.col] = 1; });
+      localStorage.setItem(STORE, JSON.stringify(sel));
+    } catch (e) {}
+  }
+  function countNonEmpty(gk, j) { let n = 0; DATA.cases.forEach(c => { const v = c.v[gk]; if (v && v[j] != null && v[j] !== '') n++; }); return n; }
+  function buildGroups() {
+    const saved = loadSaved();
+    const isOn = (id, dflt) => saved ? !!saved[id] : dflt;
+    let h = '';
+    // 基本欄位
+    h += '<details class="grp" open data-g="base"><summary><input type="checkbox" class="gchk"><span class="t">基本資料</span><span class="n"></span></summary><div class="cols">';
+    BASE.forEach(b => {
+      if (b.fixed) return;
+      const id = 'b:' + b.k;
+      h += '<label title="' + esc(b.d) + '"><input type="checkbox" data-col="' + id + '"' + (b.pii ? ' data-pii="1"' : '') + (!b.pii && isOn(id, b.on) ? ' checked' : '') + '><span' + (b.pii ? ' class="pii"' : '') + '>' + esc(b.h) + '</span></label>';
+    });
+    h += '</div></details>';
+    DATA.groups.forEach(g => {
+      h += '<details class="grp" data-g="' + esc(g.key) + '"><summary><input type="checkbox" class="gchk"><span class="t">' + esc(g.label) + '</span><span class="n"></span></summary>';
+      h += '<div class="acts"><button class="ghost mini" data-only="' + esc(g.key) + '">只勾有資料的欄位</button></div><div class="cols">';
+      g.cols.forEach((c, j) => {
+        const id = g.key + ':' + j, nn = countNonEmpty(g.key, j);
+        h += '<label data-name="' + esc(c.h.toLowerCase()) + '"><input type="checkbox" data-col="' + id + '"' + (isOn(id, false) ? ' checked' : '') + '><span class="' + (nn ? '' : 'empty') + '">' + esc(c.h) + (c.t === 'dt' ? '<span class="dt">時刻</span>' : '') + ' <span style="color:var(--ink-faint);font-size:11.5px">(' + nn + ')</span></span></label>';
+      });
+      h += '</div></details>';
+    });
+    $('groups').innerHTML = h;
+    updateGroupChecks();
+  }
+  function updateGroupChecks() {
+    document.querySelectorAll('#groups details.grp').forEach(d => {
+      const all = d.querySelectorAll('.cols input[data-col]'), on = d.querySelectorAll('.cols input[data-col]:checked');
+      const g = d.querySelector('.gchk'); g.checked = on.length > 0 && on.length === all.length; g.indeterminate = on.length > 0 && on.length < all.length;
+      d.querySelector('.n').textContent = on.length + '／' + all.length;
+    });
+    const pii = document.querySelectorAll('#groups input[data-pii]:checked').length;
+    $('piiNote').textContent = pii ? '匯出檔會包含姓名或病歷號。檔案只存在自己的電腦，不要用 LINE 或私人信箱傳出去。' : '匯出檔預設不含姓名與病歷號。檔案存在自己的電腦，不要用 LINE 或私人信箱傳出去。';
+    $('piiNote').style.background = pii ? 'var(--error-bg)' : ''; $('piiNote').style.borderLeftColor = pii ? 'var(--error)' : '';
+  }
+  $('groups').addEventListener('click', (e) => {
+    const g = e.target.closest('.gchk');
+    if (g) {                                           // 整組勾選；不讓 summary 展開收合
+      e.stopPropagation();
+      const d = g.closest('details'); const want = g.checked;
+      d.querySelectorAll('.cols input[data-col]').forEach(c => { if (!c.dataset.pii && c.closest('label').style.display !== 'none') c.checked = want; });
+      updateGroupChecks(); saveSel(); render(); return;
+    }
+    const o = e.target.closest('[data-only]');
+    if (o) {
+      e.preventDefault(); const gk = o.dataset.only; const d = o.closest('details');
+      d.querySelectorAll('.cols input[data-col]').forEach(c => { const j = +c.dataset.col.split(':')[1]; c.checked = countNonEmpty(gk, j) > 0; });
+      updateGroupChecks(); saveSel(); render();
+    }
+  });
+  $('groups').addEventListener('change', (e) => { if (e.target.matches('input[data-col]')) { updateGroupChecks(); saveSel(); render(); } });
+  $('colSearch').addEventListener('input', () => {
+    const q = $('colSearch').value.trim().toLowerCase();
+    document.querySelectorAll('#groups details.grp').forEach(d => {
+      let any = false;
+      d.querySelectorAll('.cols label').forEach(l => { const show = !q || (l.dataset.name || l.textContent.toLowerCase()).indexOf(q) >= 0; l.style.display = show ? '' : 'none'; if (show) any = true; });
+      if (q) { if (d.dataset.wasOpen == null) d.dataset.wasOpen = d.open ? '1' : ''; d.open = any; }
+      else if (d.dataset.wasOpen != null) { d.open = d.dataset.wasOpen === '1'; delete d.dataset.wasOpen; }   // 清掉搜尋時恢復原本的展開狀態
+      d.style.display = (!q || any) ? '' : 'none';
+    });
+  });
+  $('allOff').addEventListener('click', () => { document.querySelectorAll('#groups input[data-col]').forEach(c => { c.checked = false; }); updateGroupChecks(); saveSel(); render(); });
+
+  // ---------- 篩選 ----------
+  function catMatch(sel, c) {
+    if (sel === 'all') return true;
+    if (sel === 'cardiac') return c !== '主動脈支架';
+    if (sel === 'stent') return c === '主動脈支架';
+    if (sel === 'cabg_only') return c === 'CABG';
+    if (sel === 'cabg_any') return c === 'CABG' || c === 'CABG+瓣膜';
+    if (sel.indexOf('c:') === 0) return c === sel.slice(2);
+    return true;
+  }
+  function filtered() {
+    const from = $('f_from').value, to = $('f_to').value, cat = $('f_cat').value, mics = $('f_mics').value;
+    const amin = parseInt($('f_amin').value, 10), amax = parseInt($('f_amax').value, 10);
+    const noReop = $('f_reop').checked, withHist = $('f_hist').checked;
+    return DATA.cases.filter(c => {
+      const b = c.b;
+      if (b.status !== '已完成') return false;
+      if (b.src !== '平台' && !withHist) return false;
+      if (noReop && b.reop) return false;
+      if (!catMatch(cat, b.cat)) return false;
+      if (mics === 'mics' && !b.mics) return false;
+      if (mics === 'open' && b.mics) return false;
+      if (from && (!b.date || b.date < from)) return false;
+      if (to && (!b.date || b.date > to)) return false;
+      if (!isNaN(amin) && (b.age == null || b.age < amin)) return false;
+      if (!isNaN(amax) && (b.age == null || b.age > amax)) return false;
+      return true;
+    }).sort((a, b) => (a.b.date || '').localeCompare(b.b.date || ''));
+  }
+  ['f_from', 'f_to', 'f_cat', 'f_mics', 'f_amin', 'f_amax', 'f_reop', 'f_hist', 'opt_hours'].forEach(id => { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
+
+  // ---------- 組欄位 ----------
+  function parseDT(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
+  function columns() {
+    const sel = {}; document.querySelectorAll('#groups input[data-col]:checked').forEach(c => { sel[c.dataset.col] = 1; });
+    const out = [{ h: '序號', src: '計算', type: '數字', d: BASE[0].d, get: (c, i) => i + 1 }];
+    BASE.forEach(b => { if (!b.fixed && sel['b:' + b.k]) out.push({ h: b.h, src: '基本資料', type: b.k === 'age' || b.k === 'mics' || b.k === 'reop' ? '數字' : (b.k === 'ref' ? '時刻' : '文字'), d: b.d, get: (c) => { const v = c.b[b.k]; return v === '' ? null : v; } }); });
+    const hours = $('opt_hours').checked;
+    DATA.groups.forEach(g => g.cols.forEach((col, j) => {
+      if (!sel[g.key + ':' + j]) return;
+      out.push({ h: col.h, src: g.label + '（工作表：' + g.sheet + '）', type: col.t === 'dt' ? '時刻 yyyy-MM-dd HH:mm（只有日期者無時間）' : '依原始資料', d: '試算表原始欄位', get: (c) => { const v = c.v[g.key]; return v ? v[j] : null; } });
+      if (hours && col.t === 'dt' && g.key !== 'hist') out.push({ h: col.h + '（距離開手術室，小時）', src: '計算', type: '數字', d: '（' + col.h + '）減去離開手術室時刻，單位小時，取到小數第二位；任一方缺時間則空白；負值代表在離開手術室之前', get: (c) => { const v = c.v[g.key]; const a = v ? parseDT(v[j]) : null, r = parseDT(c.b.ref); return a != null && r != null ? Math.round((a - r) / 36000) / 100 : null; } });
+    }));
+    // 欄名重複時加上組名
+    const seen = {}; out.forEach(c => { if (seen[c.h]) c.h = c.h + '［' + c.src.replace(/（.*$/, '') + '］'; seen[c.h] = 1; });
+    return out;
+  }
+
+  function render() {
+    if (!DATA) return;
+    const rows = filtered(), cols = columns();
+    $('s_rows').textContent = rows.length; $('s_cols').textContent = cols.length - 1; $('s_hist').textContent = rows.filter(r => r.b.src !== '平台').length;
+    $('xlsxBtn').disabled = !rows.length || cols.length <= 1;
+    $('xlsxHint').textContent = !rows.length ? '沒有符合條件的病人' : (cols.length <= 1 ? '請至少勾選一個欄位' : rows.length + ' 位 × ' + (cols.length - 1) + ' 欄');
+    const pc = cols.slice(0, 14), pr = rows.slice(0, 8);
+    $('prev').innerHTML = pr.length ? '<table><thead><tr>' + pc.map(c => '<th>' + esc(c.h) + '</th>').join('') + '</tr></thead><tbody>' +
+      pr.map((r, i) => '<tr>' + pc.map(c => { const v = c.get(r, i); return '<td>' + esc(v == null ? '' : v) + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table>' : '<div style="padding:16px;color:var(--ink-faint)">沒有資料</div>';
+  }
+
+  // ---------- 匯出 ----------
+  $('xlsxBtn').addEventListener('click', () => {
+    if (typeof XLSX === 'undefined') { showAlert('Excel 元件沒有載入，請重新整理頁面。'); return; }
+    const rows = filtered(), cols = columns();
+    const aoa = [cols.map(c => c.h)].concat(rows.map((r, i) => cols.map(c => { const v = c.get(r, i); return v == null ? null : v; })));
+    const dict = [['欄位', '來源', '型態', '說明', '有值筆數']].concat(cols.map((c, j) => [c.h, c.src, c.type, c.d, aoa.slice(1).filter(r => r[j] != null && r[j] !== '').length]));
+    const cond = [['項目', '內容'],
+      ['匯出時間', new Date().toLocaleString('zh-TW', { hour12: false })], ['資料時間（伺服器）', DATA.asOf || ''],
+      ['手術日', ($('f_from').value || '不限') + ' 至 ' + ($('f_to').value || '不限')],
+      ['手術類別', $('f_cat').selectedOptions[0].textContent], ['途徑', $('f_mics').selectedOptions[0].textContent],
+      ['年齡', ($('f_amin').value || '不限') + ' 至 ' + ($('f_amax').value || '不限')],
+      ['同一住院再次手術', $('f_reop').checked ? '不列' : '列入'], ['平台建立前的病人', $('f_hist').checked ? '包含' : '不含'],
+      ['時刻欄附距離開手術室小時數', $('opt_hours').checked ? '是' : '否'],
+      ['病人數', rows.length], ['欄位數', cols.length - 1],
+      ['含姓名或病歷號', document.querySelectorAll('#groups input[data-pii]:checked').length ? '是' : '否'],
+      ['病人範圍', '病人主檔手術狀態「已完成」者，一人一列；同一病人在各表有多筆紀錄時取最後一筆']];
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!freeze'] = { xSplit: 1, ySplit: 1 };
+    ws['!cols'] = cols.map(c => ({ wch: Math.min(28, Math.max(8, String(c.h).length * 1.6)) }));
+    XLSX.utils.book_append_sheet(wb, ws, '資料');
+    const wd = XLSX.utils.aoa_to_sheet(dict); wd['!cols'] = [{ wch: 34 }, { wch: 30 }, { wch: 22 }, { wch: 60 }, { wch: 10 }];
+    XLSX.utils.book_append_sheet(wb, wd, '欄位說明');
+    const wc = XLSX.utils.aoa_to_sheet(cond); wc['!cols'] = [{ wch: 26 }, { wch: 60 }];
+    XLSX.utils.book_append_sheet(wb, wc, '匯出條件');
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    XLSX.writeFile(wb, 'PMS_data_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.xlsx');
+  });
+
+  $('loadBtn').addEventListener('click', load);
+  $('reloadBtn').addEventListener('click', load);
+  $('doctor_key').addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
+  if ($('doctor_key').value) load();
+})();
+</script>
+</body>
+</html>

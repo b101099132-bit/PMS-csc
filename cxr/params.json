@@ -1,0 +1,60 @@
+{
+  "version": "v0.1-draft",
+  "draft": true,
+  "grid": {
+    "nu": 128,
+    "nv": 128
+  },
+  "frame": {
+    "minWidthFrac": 0.3,
+    "minHeightFrac": 0.3,
+    "margin": 0.02,
+    "maxTiltDeg": 12,
+    "maxHalfWidthAsym": 0.25
+  },
+  "roi": {
+    "uIn": 0.22,
+    "uOut": 0.9,
+    "vTop": 0.08,
+    "vBottom": 0.9,
+    "excludeMedialBelowV": 0.55,
+    "excludeMedialUOut": 0.5,
+    "bands": [
+      [
+        0.08,
+        0.35
+      ],
+      [
+        0.35,
+        0.62
+      ],
+      [
+        0.62,
+        0.9
+      ]
+    ]
+  },
+  "mediastinum": {
+    "uHalf": 0.1,
+    "vTop": 0.3,
+    "vBottom": 0.9,
+    "pct": 0.9
+  },
+  "quality": {
+    "tooDarkP98": 60,
+    "tooDarkP50": 20,
+    "overClipFrac": 0.15,
+    "overP2": 190,
+    "minContrast": 40,
+    "glareClipFrac": 0.04,
+    "minSharpness": 0.02
+  },
+  "rule": {
+    "aerThresh": 0.5,
+    "minAerBoth": 0.08,
+    "t2": 0.15,
+    "d2": 0.25,
+    "t1": 0.4,
+    "d1": 0.12
+  }
+}
