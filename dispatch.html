@@ -80,7 +80,7 @@ table.list tr.case:hover { background:#FBF8F2; cursor:pointer; }
 /* detail panel */
 #detail { display:none; position:fixed; inset:0; background:rgba(26,26,26,.35); z-index:50; overflow-y:auto; padding:20px 12px; }
 #detail.show { display:block; }
-.panel { max-width:860px; margin:0 auto; background:var(--cream); border-radius:6px; padding:18px 18px 24px; box-shadow:0 8px 30px rgba(0,0,0,.15); }
+.panel { max-width:1060px; margin:0 auto; background:var(--cream); border-radius:6px; padding:18px 18px 24px; box-shadow:0 8px 30px rgba(0,0,0,.15); }
 .panel-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:12px; }
 .panel-head h3 { font-family:'Noto Serif TC',serif; font-size:19px; }
 .panel-head .meta { font-size:13px; color:var(--ink-soft); }
@@ -123,7 +123,8 @@ footer { margin-top:30px; text-align:center; font-size:12px; color:var(--ink-fai
 .ppl th { text-align:left; font-weight:500; color:var(--ink-faint); font-size:12px; padding:4px 6px; white-space:nowrap; }
 .ppl td { padding:4px 6px; vertical-align:middle; }
 .ppl input[type=text], .ppl select, .ppl input[type=datetime-local] { padding:4px 6px; border:1px solid var(--border-strong); border-radius:3px; font-size:13px; font-family:inherit; width:100%; min-width:0; background:#fff; }
-.ppl input.nm { min-width:104px; } .ppl select.rl { min-width:150px; } .ppl input.dt { min-width:178px; }
+.ppl input.nm { min-width:96px; width:96px; } .ppl select.rl { min-width:132px; max-width:150px; } .ppl input.dt { min-width:178px; }
+.ppl td.c-score { min-width:170px; max-width:230px; font-size:13px; white-space:normal; } .ppl td.c-score .hint { white-space:normal; line-height:1.4; } .ppl td.c-min { white-space:nowrap; }
 .ppl td.mono { white-space:nowrap; } .ppl .link { white-space:nowrap; }
 #evBody .flag { margin-left:4px; }
 .frm { display:grid; grid-template-columns:repeat(2,1fr); gap:10px 14px; }
@@ -135,7 +136,12 @@ footer { margin-top:30px; text-align:center; font-size:12px; color:var(--ink-fai
 .tag.void { background:var(--na-bg); color:var(--na); text-decoration:line-through; }
 tr.voided td { color:var(--ink-faint); }
 .late { color:var(--error); font-weight:600; }
-#kpis { grid-template-columns:repeat(3,1fr); }
+#kpis { grid-template-columns:repeat(4,1fr); }
+.kpi .val.ok-v { color:var(--success); }
+table.list td.num, table.list th.num { text-align:right; font-family:'JetBrains Mono',monospace; }
+table.list tr.sum td { font-weight:600; border-top:2px solid var(--border-strong); }
+.hc { width:64px; padding:3px 6px; border:1px solid var(--border-strong); border-radius:3px; font-size:13px; font-family:'JetBrains Mono',monospace; text-align:right; }
+.pool { width:130px; padding:5px 8px; border:1px solid var(--border-strong); border-radius:3px; font-size:14px; font-family:'JetBrains Mono',monospace; text-align:right; }
 @media (max-width:760px){ #kpis { grid-template-columns:repeat(2,1fr); } }
 .foot { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:14px; }
 .loading { display:inline-block; width:12px; height:12px; border:2px solid var(--border-strong); border-top-color:var(--teal); border-radius:50%; animation:sp .8s linear infinite; margin-right:6px; vertical-align:middle; }
@@ -191,16 +197,31 @@ footer { margin-top:26px; font-size:12px; color:var(--ink-faint); text-align:cen
   </div>
 
   <div class="card tbl-wrap">
-    <h2>個人出動與季積分</h2>
-    <p class="hint" style="margin-bottom:8px">單次積分＝（1.0＋到院至離開每滿 1 小時 0.5）× 角色係數（主責醫師 <span id="coefTxt">1.2</span>、其餘 1.0）。等級依個人季積分相對團隊平均：≥1.2 倍 A、0.8–1.2 倍 B、&lt;0.8 倍 C。只計應變時段內、未作廢的事件。</p>
-    <table class="list">
-      <thead><tr><th>姓名</th><th>職類</th><th>出動次數</th><th class="hide-m">1 小時內到院</th><th class="hide-m">累積時數</th><th>季積分</th><th>等級</th></tr></thead>
-      <tbody id="ppBody"></tbody>
+    <h2>季統計（依職類）</h2>
+    <p class="hint" style="margin-bottom:8px">只計已覆核、涵蓋應變時段、未作廢的事件。出勤時數依辦法計算：平日 16:00 前通知的事件自 16:00 起計（16:00 後才到院者自到院起計），同一人接續出動的重疊時數不重複計算；未記到院時間者不計時數，另列人次。「全程時數」是到院至離開的實際時數，照實記錄、不裁切，供參考。</p>
+    <table class="list" style="margin-bottom:14px">
+      <thead><tr><th>出動件數</th><th class="num">平日夜間</th><th class="num">假日</th><th class="num">合計</th></tr></thead>
+      <tbody id="catBody"></tbody>
     </table>
-    <div style="margin-top:10px"><button class="btn" id="csvBtn" type="button">匯出 CSV</button></div>
+    <table class="list">
+      <thead><tr><th>職類</th><th class="num">在職人數</th><th class="num">出勤人次</th><th class="num">未記到院人次</th><th class="num">出勤總時數</th><th class="num">人均出動次數</th><th class="num">人均時數</th><th class="num hide-m">全程時數</th></tr></thead>
+      <tbody id="roleBody"></tbody>
+    </table>
+    <div style="margin-top:10px"><button class="btn" id="hcBtn" type="button" style="display:none">儲存本季在職人數</button> <button class="btn" id="hcPrevBtn" type="button" style="display:none">帶入上一季</button> <button class="btn" id="csvRoleBtn" type="button">匯出職類彙總 CSV</button> <span class="hint" id="hcNote"></span></div>
   </div>
 
-  <footer>心臟外科手術病人管理系統 · 夜間急重症出動覆核 · 依「夜間急重症應變作業標準流程暨出動登錄辦法」；應變時段為平日 16:00 至翌日 08:00、週六日及國定假日全日；通知時間在時段內，或事件延續到 16:00 以後，都列入（試行，2026-12-22 起）</footer>
+  <div class="card tbl-wrap" id="ppCard" style="display:none">
+    <h2>個人出勤積分與獎金試算（限管理者）</h2>
+    <p class="hint" style="margin-bottom:8px">單次積分＝（出勤 1 分＋出勤時數每滿 1 小時 0.5 分）× 職類係數（麻醉醫師、心外醫師 1.2；體循師、心胸麻醉專科護理師 1.0）；未記到院時間者只計出勤 1 分 × 係數。個人獎金＝當季核發總額 × 個人積分／全隊積分，百元以下捨去。只計已覆核的事件；本表供本人核對與獎金審核，請勿整表轉傳。</p>
+    <p style="margin-bottom:10px"><label style="font-size:13px">當季核發總額（元）　<input type="number" id="pool" class="pool" min="0" step="1000" placeholder="例：210000"></label> <button class="btn" id="poolBtn" type="button">儲存總額</button> <span class="hint" id="poolNote"></span></p>
+    <table class="list">
+      <thead><tr><th>姓名</th><th>職類</th><th class="num">出動次數</th><th class="num hide-m">1 小時內到院</th><th class="num hide-m">出勤時數</th><th class="num">季積分</th><th class="num">占全隊</th><th class="num">個人獎金</th></tr></thead>
+      <tbody id="ppBody"></tbody>
+    </table>
+    <div style="margin-top:10px"><button class="btn" id="csvBtn" type="button">匯出逐人明細 CSV（含積分）</button></div>
+  </div>
+
+  <footer>心臟外科手術病人管理系統 · 夜間急重症出動覆核 · 依「夜間急重症應變作業標準流程暨出動登錄辦法」；應變時段為平日 00:00 至 08:00 及 16:00 至 24:00，週六、週日及放假日全日；平日 08:00 至 16:00 通知而延續到 16:00 以後的事件也列入。平台照實保存全部時間，計分時才依辦法裁切</footer>
 </div>
 
 <div id="detail"><div class="panel" id="panel"></div></div>
@@ -222,6 +243,10 @@ $('reloadBtn').addEventListener('click', () => load(true));
 $('fQ').addEventListener('change', render);
 $('newBtn').addEventListener('click', () => openEvent(null));
 $('csvBtn').addEventListener('click', exportCsv);
+$('csvRoleBtn').addEventListener('click', exportRoleCsv);
+$('hcBtn').addEventListener('click', () => saveConfig('hc'));
+$('hcPrevBtn').addEventListener('click', fillPrevHeadcount);
+$('poolBtn').addEventListener('click', () => saveConfig('pool'));
 
 function jsonp(params, timeoutMs = 45000){
   return new Promise((resolve,reject)=>{
@@ -255,7 +280,7 @@ function isOffDay(d){ const w = dow(d); return w === 0 || w === 6 || DATA.holida
 function quarterOf(t){ t = norm(t) || String(t||''); if (!/^\d{4}-\d{2}/.test(t)) return ''; return (+t.slice(0,4) - 1911) + 'Q' + (Math.floor((+t.slice(5,7) - 1) / 3) + 1); }
 /* 應變時段：平日 16:00–翌日 08:00；週六日與國定假日全日 */
 function inWindow(t){ t = norm(t); if (!t) return false; const h = +t.slice(11,13); return h >= 16 || h < 8 || isOffDay(t.slice(0,10)); }
-/* ★2026-12-22 事件只要涵蓋到應變時段就列入（試行，先全部記錄）：
+/* ★2026-12-22 事件只要涵蓋到應變時段就列入（辦法 v4 第二節）：
  *   通知時間在時段內 → 'notify'；通知在平日 08:00–16:00、但事件延續到當天 16:00 以後 → 'cross'；
  *   平日白天且已有結束（或最後一筆時間）在 16:00 前 → 'none'；平日白天、還沒有任何 16:00 以後的時間也沒填結束 → 'open'（暫不列入，填結束後再判斷） */
 function lastTime(e){ return [e.end, e.done, e.esc].concat(e.people.map(p => p.leave), e.people.map(p => p.arrive)).map(norm).filter(Boolean).sort().pop() || ''; }
@@ -278,16 +303,70 @@ function eff(ev){
   return { cat: r.cat, notify: norm(r.notify), place:'', start:'', done: norm(r.done), esc: norm(r.esc), end: norm(r.end), result:'', note:'', pid:'', pk: ev.pk, void: r.status === '取消', voidReason:'', reviewed: false,
     people: (r.arr || []).map(a => ({ uid: a.uid || '', name: a.name || '', role: a.role || '', lead: false, arrive: norm(a.t), leave: norm(a.leave) })) };
 }
-/* 每人：到院分鐘、時數、積分 */
-function personCalc(e, p){
-  const raw = minsBetween(e.notify, p.arrive), out = p.leave || e.end;
-  const pre = raw != null && raw < 0, min = pre ? 0 : raw;   // ★通知時已在現場（例如啟動者本人）→ 記 0 分
-  const durMin = minsBetween(p.arrive, out);
-  const hrs = (durMin != null && durMin >= 0) ? durMin / 60 : null;
-  const score = (1 + (hrs != null ? Math.floor(hrs) * 0.5 : 0)) * (p.lead ? DATA.leadCoef : 1);
-  return { min, pre, within: min != null && min <= 60, hrs, score: Math.round(score * 100) / 100, noEnd: hrs == null };
-}
+/* ===== 計分（夜間辦法 v4 第二、七節；2026-12-23）=====
+ * 平台照實保存全部時間；下面只在「呈現與計分」時套用辦法：
+ *   係數依職類；平日 16:00 前通知的事件，出勤時數自 16:00 起計，16:00 後仍在場才計出勤；
+ *   同一人接續出動（例如葉克膜後接急診手術），後一事件自前一事件離開或結束時起計；
+ *   未記到院時間者只計出勤 1 分 × 係數、不計時數。rawHrs＝到院至離開的全程時數（不裁切）。 */
+function coefOf(role){ const m = (DATA && DATA.coef) || {}; return m[role] != null ? m[role] : 1; }
+const STAT_CATS = ['葉克膜置放', '評估未置放', '急診心臟手術'];
+/* 統計用類別：葉克膜待命歸入三類（完成置放或轉置放 → 葉克膜置放；否則 → 評估未置放），只計一筆 */
+function statCat(e){ return e.cat === '葉克膜待命' ? ((e.done || e.esc || e.result === '待命後轉置放' || e.result === '葉克膜置放') ? '葉克膜置放' : '評估未置放') : e.cat; }
+function dayType(e){ return isOffDay(e.notify.slice(0, 10)) ? '假日' : '平日夜間'; }
 function counted(e){ const c = coverOf(e); return !e.void && (c === 'notify' || c === 'cross'); }
+/* 同一人在這個事件之前、其他列入事件的最晚離開（或結束）時間 */
+function prevOutOf(name, e, selfId){
+  let best = '';
+  if (!name || !e.notify) return best;
+  DATA.events.forEach(ev => { const x = ev.e; if (ev.id === selfId || !x || !counted(x) || x.notify >= e.notify) return;
+    x.people.forEach(p => { if (p.name !== name) return; const out = p.leave || x.end; if (out && out > best) best = out; }); });
+  return best;
+}
+function personCalc(e, p, selfId){
+  const cov = coverOf(e), four = e.notify ? e.notify.slice(0, 10) + ' 16:00' : '';
+  const raw = minsBetween(e.notify, p.arrive), out = p.leave || e.end;
+  const pre = raw != null && raw < 0, min = pre ? 0 : raw;   // 通知時已在現場（例如啟動者本人）→ 記 0 分
+  const rawMin = minsBetween(p.arrive, out), rawHrs = (rawMin != null && rawMin >= 0) ? rawMin / 60 : null;
+  let att = true, why = '', start = p.arrive;
+  if (cov === 'cross' || cov === 'open') {   // 平日 08:00–16:00 通知
+    const after = (out && out > four) || (p.arrive && p.arrive >= four);
+    if (!after) { att = out ? false : null; why = out ? '16:00 前已離開，不計出勤' : '未填離開或結束時間，無法判斷 16:00 後是否在場'; }
+    if (start && start < four) start = four;
+  }
+  const po = prevOutOf(p.name, e, selfId), overlap = !!(start && po && po > start);
+  if (overlap) start = po;
+  let sMin = (start && out) ? minsBetween(start, out) : null; if (sMin != null && sMin < 0) sMin = 0;
+  const hrs = (att === true && p.arrive && sMin != null) ? sMin / 60 : null, coef = coefOf(p.role);
+  const score = att === true ? Math.round((1 + (hrs != null ? Math.floor(hrs) * 0.5 : 0)) * coef * 100) / 100 : 0;
+  const notes = []; if (why) notes.push(why); if (att === true && start && p.arrive && start !== p.arrive && !overlap) notes.push('自 16:00 起計'); if (att === true && overlap) notes.push('接續前一事件，自 ' + hm(po) + ' 起計');
+  if (att === true && !p.arrive) notes.push('未記到院，只計出勤 1 分'); else if (att === true && !out) notes.push('未記離開或結束，時數未計');
+  return { min, pre, within: min != null && min <= 60, rawHrs, hrs, score, coef, att, why, overlap, notes, noArrive: !p.arrive, noEnd: !out };
+}
+/* 一季的正式統計：只計已覆核、涵蓋應變時段、未作廢的事件 */
+function summarize(evs){
+  const valid = evs.filter(ev => counted(ev.e)), official = valid.filter(ev => ev.e.reviewed), waiting = valid.filter(ev => !ev.e.reviewed);
+  const roles = {}, people = {}, cnt = {}; let att = 0, timed = 0, within = 0, unsure = 0;
+  DATA.roles.forEach(r => { roles[r] = { role: r, n: 0, noArr: 0, hrs: 0, raw: 0 }; });
+  STAT_CATS.forEach(c => { cnt[c] = { '平日夜間': 0, '假日': 0 }; });
+  official.forEach(ev => { const c0 = statCat(ev.e); if (cnt[c0]) cnt[c0][dayType(ev.e)]++;
+    ev.e.people.forEach(p => { const c = personCalc(ev.e, p, ev.id);
+      if (c.att === null) unsure++; if (c.att !== true) return;
+      att++; if (p.arrive) timed++; if (c.within) within++;
+      const rk = p.role || '（未填職類）', R = roles[rk] = roles[rk] || { role: rk, n: 0, noArr: 0, hrs: 0, raw: 0 };
+      R.n++; if (!p.arrive) R.noArr++; if (c.hrs != null) R.hrs += c.hrs; if (c.rawHrs != null) R.raw += c.rawHrs;
+      if (!p.name) return;
+      const P = people[p.name] = people[p.name] || { name: p.name, role: p.role, n: 0, timed: 0, within: 0, hrs: 0, raw: 0, score: 0, noHrs: 0 };
+      if (p.role) P.role = p.role;
+      P.n++; if (p.arrive) P.timed++; if (c.within) P.within++; if (c.hrs != null) P.hrs += c.hrs; else P.noHrs++; if (c.rawHrs != null) P.raw += c.rawHrs; P.score += c.score; }); });
+  const rows = Object.keys(people).map(k => people[k]);
+  rows.forEach(r => { r.score = Math.round(r.score * 100) / 100; });
+  const total = Math.round(rows.reduce((a, r) => a + r.score, 0) * 100) / 100;
+  rows.forEach(r => { r.share = total ? r.score / total : 0; });
+  rows.sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : 1));
+  return { valid, official, waiting, roles, rows, total, cnt, att, timed, within, unsure };
+}
+/* 個人獎金＝核發總額 × 個人積分／全隊積分，百元以下捨去 */
+function bonusOf(pool, score, total){ return (pool > 0 && total > 0) ? Math.floor(pool * score / total / 100) * 100 : null; }
 function minTxt(c){ return c.min == null ? '' : (c.pre ? '已在場' : '+' + c.min + '分'); }
 /* 葉克膜完成置放時效：通知→完成、第一位到場→完成（分鐘）；無完成時間或非葉克膜置放回傳 null */
 function doneCalc(e){
@@ -311,7 +390,9 @@ async function load(keepQ){
     DATA.events.forEach(ev => { ev.e = eff(ev); ev.q = quarterOf(ev.e.notify); });
     DATA.events.sort((a, b) => a.e.notify < b.e.notify ? 1 : -1);
     $('roleTag').textContent = d.role === 'admin' ? '管理' : '團隊';
-    $('coefTxt').textContent = d.leadCoef;
+    DATA.coef = d.coef || { '麻醉醫師':1.2, '心外醫師':1.2 }; DATA.config = d.config || {}; DATA.config.headcountQ = DATA.config.headcountQ || {}; DATA.config.pool = DATA.config.pool || {};
+    const adm = d.role === 'admin';
+    $('ppCard').style.display = adm ? '' : 'none';
     const qs = {};
     DATA.events.forEach(ev => { if (ev.q) qs[ev.q] = (qs[ev.q] || 0) + 1; });
     candidates().forEach(c => { const q = quarterOf(c.date); qs[q] = qs[q] || 0; });
@@ -343,36 +424,38 @@ function render(){
   const q = $('fQ').value;
   const evs = DATA.events.filter(ev => q === 'all' || ev.q === q);
   const cand = candidates().filter(c => q === 'all' || quarterOf(c.date) === q);
-  const valid = evs.filter(ev => counted(ev.e));
-  // KPI
-  let pn = 0, pin = 0;
-  valid.forEach(ev => ev.e.people.forEach(p => { const c = personCalc(ev.e, p); if (c.min != null) { pn++; if (c.within) pin++; } }));
+  const S = summarize(evs), valid = S.valid, adm = DATA.role === 'admin';
+  // KPI（到院率、時數、積分只計已覆核事件；登錄率計全部已登錄事件）
   const pending = evs.filter(ev => !ev.e.reviewed && !ev.e.void).length;
   const regDen = valid.length + cand.length;
   const pct = (a, b) => b ? (Math.round(a / b * 1000) / 10) + '%' : '—';
-  const dcs = valid.map(ev => doneCalc(ev.e)).filter(Boolean);
+  const dcs = S.official.map(ev => doneCalc(ev.e)).filter(Boolean);
   const mN = median(dcs.map(d => d.fromNotify)), mA = median(dcs.map(d => d.fromArrive));
+  const comp = S.att ? S.timed / S.att * 100 : null;
   $('kpis').innerHTML = [
-    ['出動事件', valid.length, '涵蓋應變時段、未作廢' + (evs.length - valid.length ? '；另 ' + (evs.length - valid.length) + ' 筆不計' : '')],
-    ['待覆核', pending, '目標：事件後一週內完成', pending > 0],
-    ['1 小時內到院率', pct(pin, pn), pn ? pin + '／' + pn + ' 人次' : '尚無到院紀錄'],
+    ['出動事件（已覆核）', S.official.length, (S.waiting.length ? '另有 ' + S.waiting.length + ' 筆待覆核，尚未計入；' : '') + (evs.length - valid.length ? (evs.length - valid.length) + ' 筆非應變時段或作廢' : '涵蓋應變時段、未作廢')],
+    ['待覆核', pending, '目標：事件後一週內完成；未覆核不計積分', pending > 0],
+    ['出勤人次', S.att, '已覆核事件' + (S.unsure ? '；另 ' + S.unsure + ' 人次待補離開或結束時間' : ''), S.unsure > 0],
     ['出動事件登錄率', pct(valid.length, regDen), regDen ? valid.length + '／' + regDen + '（分母含未登錄的夜間假日急診手術）' : '尚無事件', cand.length > 0],
+    ['1 小時內到院率', pct(S.within, S.att), S.att ? S.within + '／' + S.att + ' 人次（分母為全部出動人次）' : '尚無已覆核的出動'],
+    ['到院時間紀錄完整度', pct(S.timed, S.att), S.att ? S.timed + '／' + S.att + ' 人次有到院時間；116 年 ≥90% 為達標' : '有到院時間人次／出動人次', comp != null && comp < 90, comp != null && comp >= 90],
     ['通知到完成置放', mN != null ? mN + ' 分' : '—', dcs.length ? '葉克膜置放 ' + dcs.length + ' 例之中位數（待命轉置放者自轉置放起算）' : '尚無完成置放時間'],
     ['到場到完成置放', mA != null ? mA + ' 分' : '—', '自第一位成員到場起算，中位數']
-  ].map(k => `<div class="kpi"><div class="lbl">${k[0]}</div><div class="val ${k[3] ? 'bad' : ''}">${k[1]}</div><div class="sub">${k[2]}</div></div>`).join('');
+  ].map(k => `<div class="kpi"><div class="lbl">${k[0]}</div><div class="val ${k[3] ? 'bad' : (k[4] ? 'ok-v' : '')}">${k[1]}</div><div class="sub">${k[2]}</div></div>`).join('');
   // 事件表
   $('evBody').innerHTML = evs.length ? evs.map(ev => {
     const e = ev.e, cov = coverOf(e);
-    const ppl = e.people.map(p => { const c = personCalc(e, p); return `${escapeHtml(p.name)}${p.lead ? '★' : ''}${p.role ? '' : '<span class="flag">待補職類</span>'} <span class="mono ${c.min != null && !c.within ? 'late' : ''}">${c.min != null ? minTxt(c) : '未記到院'}</span>`; }).join('　');
+    const ppl = e.people.map(p => { const c = personCalc(e, p, ev.id); return `${escapeHtml(p.name)}${p.lead ? '★' : ''}${p.role ? '' : '<span class="flag">待補職類</span>'} <span class="mono ${c.min != null && !c.within ? 'late' : ''}">${c.min != null ? minTxt(c) : '<span class="flag">待補到院</span>'}</span>${c.att === false ? '<span class="hint">（16:00 前離開，不計）</span>' : ''}`; }).join('　');
+    const needEnd = !e.void && !e.end && e.people.some(p => !p.leave);   // 離開與結束時間都沒有 → 時數算不出來
     const dur = minsBetween(e.people.map(p => p.arrive).filter(Boolean).sort()[0] || e.notify, e.end);
     const dc = doneCalc(e);
     return `<tr class="case ${e.void ? 'voided' : ''}" data-id="${escapeHtml(ev.id)}">
       <td class="mono">${md(e.notify)} ${hm(e.notify)}${cov === 'notify' ? '' : '<br><span class="flag">' + (cov === 'cross' ? '跨入應變時段' : cov === 'open' ? '待填結束' : '非應變時段') + '</span>'}</td>
-      <td><span class="tag ${e.void ? 'void' : (CAT_CLS[e.cat] || 'cat-n')}">${escapeHtml(e.cat || '未分類')}</span></td>
+      <td><span class="tag ${e.void ? 'void' : (CAT_CLS[e.cat] || 'cat-n')}">${escapeHtml(e.cat || '未分類')}</span>${e.cat === '葉克膜待命' ? '<br><span class="hint">統計歸「' + statCat(e) + '」</span>' : ''}</td>
       <td class="hide-m hint">${escapeHtml(ev.src)}${ev.gname ? '<br>' + escapeHtml(ev.gname) : ''}</td>
       <td>${ppl || '<span class="hint">尚無人回「到」</span>'}</td>
       <td class="hide-m mono">${dc ? hm(e.done) + '<br><span class="hint">' + (dc.esc ? '轉置放後 ' : '通知後 ') + dc.fromNotify + ' 分' + (dc.fromArrive != null ? '、到場後 ' + dc.fromArrive + ' 分' : '') + '</span>' : (e.cat === '葉克膜置放' ? '<span class="hint">未記完成</span>' : '<span class="hint">—</span>')}</td>
-      <td class="hide-m mono">${e.end && dur != null && dur >= 0 ? (Math.round(dur / 6) / 10) + ' h' : '<span class="hint">未記結束</span>'}</td>
+      <td class="hide-m mono">${e.end && dur != null && dur >= 0 ? (Math.round(dur / 6) / 10) + ' h' : (needEnd ? '<span class="flag">待補結束</span>' : '<span class="hint">未記結束</span>')}</td>
       <td>${e.void ? '<span class="tag st-no">作廢</span>' : (e.reviewed ? '<span class="tag st-ok">已覆核</span>' : '<span class="tag st-miss">待覆核</span>')}</td></tr>`;
   }).join('') : '<tr><td colspan="7" class="hint">這一季沒有出動事件。</td></tr>';
   $('evBody').querySelectorAll('tr.case').forEach(tr => tr.addEventListener('click', () => openEvent(tr.dataset.id)));
@@ -381,41 +464,85 @@ function render(){
   $('candBody').innerHTML = cand.map(c => `<tr><td class="mono">${c.date}</td><td class="mono">${escapeHtml(c.roomIn || '—')}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.surgery)}${c.reop ? ' <span class="hint">（再次手術）</span>' : ''}</td>
     <td><button class="btn" data-pk="${escapeHtml(c.pk)}">補登</button></td></tr>`).join('');
   $('candBody').querySelectorAll('button').forEach(b => b.addEventListener('click', () => openEvent(null, b.dataset.pk)));
-  // 個人
-  const rows = personRows(valid);
-  $('ppBody').innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.role || '—')}</td><td class="mono">${r.n}</td><td class="hide-m mono">${r.timed ? r.within + '／' + r.timed : '—'}</td>
-    <td class="hide-m mono">${r.hrs.toFixed(1)} h${r.noEnd ? ' <span class="hint">（' + r.noEnd + ' 次未記結束）</span>' : ''}</td><td class="mono">${r.score.toFixed(2)}</td><td><span class="tag ${r.grade === 'A' ? 'st-ok' : (r.grade === 'C' ? 'st-miss' : 'st-lock')}">${r.grade}</span></td></tr>`).join('')
-    : '<tr><td colspan="7" class="hint">這一季尚無可計分的出動。</td></tr>';
+  // 季統計：出動件數（三類 × 平日夜間／假日）
+  const tot = { '平日夜間': 0, '假日': 0 };
+  $('catBody').innerHTML = STAT_CATS.map(c => { const x = S.cnt[c]; tot['平日夜間'] += x['平日夜間']; tot['假日'] += x['假日'];
+    return `<tr><td>${c === '評估未置放' ? '評估出動而未置放' : c}</td><td class="num">${x['平日夜間']}</td><td class="num">${x['假日']}</td><td class="num">${x['平日夜間'] + x['假日']}</td></tr>`; }).join('')
+    + `<tr class="sum"><td>合計</td><td class="num">${tot['平日夜間']}</td><td class="num">${tot['假日']}</td><td class="num">${tot['平日夜間'] + tot['假日']}</td></tr>`;
+  // 季統計：各職類
+  // ★在職人數每季各一組，由管理員依當季實際人數填寫；未填不帶預設，人均留空。選「全部」不計算人均。
+  const isQ1 = q !== 'all', hc = isQ1 ? (DATA.config.headcountQ[q] || {}) : {}, f1 = v => (Math.round(v * 10) / 10).toFixed(1), f2 = v => (Math.round(v * 100) / 100).toFixed(2);
+  const lack = isQ1 ? DATA.roles.filter(r => hc[r] == null) : [];
+  $('roleBody').innerHTML = Object.keys(S.roles).map(k => { const R = S.roles[k], n = hc[k], known = DATA.roles.indexOf(k) >= 0;
+    const hcCell = !known || !isQ1 ? '—' : (adm ? `<input type="number" class="hc" min="0" max="200" data-role="${escapeHtml(k)}" value="${n != null ? n : ''}" placeholder="待填">` : (n != null ? n : '<span class="flag">待填</span>'));
+    return `<tr><td>${escapeHtml(R.role)}</td><td class="num">${hcCell}</td>
+      <td class="num">${R.n}</td><td class="num">${R.noArr || ''}</td><td class="num">${f1(R.hrs)} h</td><td class="num">${n ? f2(R.n / n) : '—'}</td><td class="num">${n ? f2(R.hrs / n) + ' h' : '—'}</td><td class="num hide-m">${f1(R.raw)} h</td></tr>`; }).join('');
+  const pq = isQ1 ? prevQuarter(q) : '', prevHc = pq ? DATA.config.headcountQ[pq] : null;
+  $('hcBtn').style.display = adm && isQ1 ? '' : 'none';
+  $('hcPrevBtn').style.display = adm && isQ1 && prevHc ? '' : 'none';
+  $('hcPrevBtn').textContent = prevHc ? '帶入上一季（' + qLabel(pq) + '）' : '帶入上一季';
+  $('hcNote').innerHTML = [!isQ1 ? '選「全部」時不計算人均；在職人數請選單一季別填寫。' : '',
+    lack.length ? '<span class="bad-t">待填在職人數：' + lack.join('、') + '。</span>' + (adm ? '請依本季實際人數填寫後按儲存；' : '請管理員填寫；') + '未填的職類人均留空。' : '',
+    S.roles['（未填職類）'] ? '有人員未填職類，請到事件裡補登（職類會影響係數與職類統計）。' : ''].filter(Boolean).join('　');
+  // 個人積分與獎金（限管理者）
+  if (adm) {
+    const isQ = q !== 'all', pool = isQ ? Number((DATA.config.pool || {})[q] || 0) : 0;
+    if (document.activeElement !== $('pool')) $('pool').value = pool || '';
+    $('pool').disabled = !isQ; $('poolBtn').disabled = !isQ;
+    $('poolNote').textContent = isQ ? '' : '請選單一季別再輸入核發總額。';
+    let paid = 0;
+    $('ppBody').innerHTML = S.rows.length ? S.rows.map(r => { const b = bonusOf(pool, r.score, S.total); if (b) paid += b;
+      return `<tr><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.role || '')}${r.role ? '' : '<span class="flag">待補職類</span>'}</td><td class="num">${r.n}</td><td class="num hide-m">${r.within}／${r.n}</td>
+        <td class="num hide-m">${f1(r.hrs)} h${r.noHrs ? ' <span class="hint">（' + r.noHrs + ' 次未計時數）</span>' : ''}</td><td class="num">${r.score.toFixed(2)}</td><td class="num">${(r.share * 100).toFixed(1)}%</td><td class="num">${b != null ? b.toLocaleString('en-US') : '—'}</td></tr>`; }).join('')
+      + `<tr class="sum"><td>全隊合計</td><td></td><td class="num">${S.att}</td><td class="num hide-m">${S.within}／${S.att}</td><td class="num hide-m"></td><td class="num">${S.total.toFixed(2)}</td><td class="num">100%</td><td class="num">${pool ? paid.toLocaleString('en-US') + '<div class="hint">尾差 ' + (pool - paid).toLocaleString('en-US') + ' 元併入餘額</div>' : '—'}</td></tr>`
+      : '<tr><td colspan="8" class="hint">這一季尚無已覆核、可計分的出動。</td></tr>';
+  }
 }
-/* 依姓名彙整；等級：相對團隊平均 ≥1.2 A、0.8–1.2 B、<0.8 C */
-function personRows(valid){
-  const map = {};
-  valid.forEach(ev => ev.e.people.forEach(p => {
-    const k = p.name; if (!k) return;
-    const c = personCalc(ev.e, p), r = map[k] = map[k] || { name: p.name, role: p.role, n: 0, timed: 0, within: 0, hrs: 0, score: 0, noEnd: 0 };
-    if (p.role) r.role = p.role;
-    r.n++; if (c.min != null) { r.timed++; if (c.within) r.within++; }
-    if (c.hrs != null) r.hrs += c.hrs; else r.noEnd++;
-    r.score += c.score;
-  }));
-  const rows = Object.keys(map).map(k => map[k]);
-  const avg = rows.length ? rows.reduce((a, r) => a + r.score, 0) / rows.length : 0;
-  rows.forEach(r => { r.score = Math.round(r.score * 100) / 100; r.grade = !avg ? 'B' : (r.score >= avg * 1.2 ? 'A' : (r.score < avg * 0.8 ? 'C' : 'B')); });
-  return rows.sort((a, b) => b.score - a.score);
+/* 儲存在職人數／當季核發總額（管理員；存指令碼屬性，各瀏覽器共用） */
+async function saveConfig(kind){
+  const cfg = {}, q = $('fQ').value;
+  if (kind === 'hc') { if (q === 'all') return; const row = {}; document.querySelectorAll('input.hc').forEach(el => { row[el.dataset.role] = el.value === '' ? '' : Number(el.value); }); cfg.headcountQ = {}; cfg.headcountQ[q] = row; }   // 只存目前這一季
+  else { if (q === 'all') return; cfg.pool = {}; cfg.pool[q] = Number($('pool').value || 0); }
+  try { await post({ action:'saveDispatch', mode:'config', config: JSON.stringify(cfg) }); showOk('已送出，重新載入中…'); setTimeout(() => load(true), 1500); }
+  catch (err) { showErr('儲存失敗：' + err.message); }
+}
+function prevQuarter(q){ const m = /^(\d+)Q(\d)$/.exec(q); if (!m) return ''; let y = +m[1], k = +m[2] - 1; if (k < 1) { k = 4; y--; } return y + 'Q' + k; }
+/* 把上一季已存的在職人數填進輸入框（還沒存；要按「儲存本季在職人數」才算數） */
+function fillPrevHeadcount(){
+  const prev = DATA.config.headcountQ[prevQuarter($('fQ').value)]; if (!prev) return;
+  document.querySelectorAll('input.hc').forEach(el => { if (prev[el.dataset.role] != null) el.value = prev[el.dataset.role]; });
+  $('hcNote').innerHTML = '<span class="bad-t">已帶入上一季的人數，尚未儲存。</span>請核對本季實際人數後按「儲存本季在職人數」。';
+}
+const csvCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+function downloadCsv(lines, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+/* 職類彙總（團隊與管理者都可匯出；不含個人與病人資料） */
+function exportRoleCsv(){
+  if (!DATA) return;
+  const q = $('fQ').value, S = summarize(DATA.events.filter(ev => q === 'all' || ev.q === q)), hc = q === 'all' ? {} : (DATA.config.headcountQ[q] || {});
+  const out = [['季別','項目','平日夜間','假日','合計'].map(csvCell).join(',')];
+  STAT_CATS.forEach(c => out.push([q, '出動件數：' + (c === '評估未置放' ? '評估出動而未置放' : c), S.cnt[c]['平日夜間'], S.cnt[c]['假日'], S.cnt[c]['平日夜間'] + S.cnt[c]['假日']].map(csvCell).join(',')));
+  out.push(''); out.push(['季別','職類','在職人數','出勤人次','未記到院人次','出勤總時數','人均出動次數','人均時數','全程時數(未裁切)'].map(csvCell).join(','));
+  Object.keys(S.roles).forEach(k => { const R = S.roles[k], n = hc[k]; out.push([q, R.role, n != null ? n : (q === 'all' ? '' : '待填'), R.n, R.noArr, R.hrs.toFixed(2), n ? (R.n / n).toFixed(2) : '', n ? (R.hrs / n).toFixed(2) : '', R.raw.toFixed(2)].map(csvCell).join(',')); });
+  out.push(''); out.push(['季別','指標','分子','分母','比率%'].map(csvCell).join(','));
+  out.push([q, '1小時內到院率', S.within, S.att, S.att ? (S.within / S.att * 100).toFixed(1) : ''].map(csvCell).join(','));
+  out.push([q, '到院時間紀錄完整度', S.timed, S.att, S.att ? (S.timed / S.att * 100).toFixed(1) : ''].map(csvCell).join(','));
+  downloadCsv(out, '夜間出動_職類彙總_' + q + '.csv');
 }
 function exportCsv(){
-  if (!DATA) return;
+  if (!DATA || DATA.role !== 'admin') return;   // 含積分的逐人明細限管理者
   const q = $('fQ').value, evs = DATA.events.filter(ev => q === 'all' || ev.q === q);
-  const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const out = [['季別','事件編號','類別','通知時間','應變時段','作廢','覆核','姓名','職類','主責','到院時間','到院分鐘','1小時內','離開或結束時間','時數','積分','完成置放時間','通知到完成(分)','第一位到場到完成(分)','地點','結果','備註','轉置放時間','到院早於通知'].map(cell).join(',')];
-  evs.forEach(ev => { const e = ev.e, dc = doneCalc(e) || {}; (e.people.length ? e.people : [null]).forEach(p => {
-    const c = p ? personCalc(e, p) : {};
-    out.push([ev.q, ev.id, e.cat, e.notify, COVER_TXT[coverOf(e)], e.void ? '是' : '', e.reviewed ? '已覆核' : '待覆核', p ? p.name : '', p ? p.role : '', p && p.lead ? '是' : '',
-      p ? p.arrive : '', c.min != null ? c.min : '', p && c.min != null ? (c.within ? '是' : '否') : '', p ? (p.leave || e.end) : e.end, c.hrs != null ? c.hrs.toFixed(2) : '', p && counted(e) ? c.score : '', e.done || '', dc.fromNotify != null ? dc.fromNotify : '', dc.fromArrive != null ? dc.fromArrive : '', e.place, e.result, e.note, e.esc || '', c.pre ? '是（已在場）' : ''].map(cell).join(','));
+  const out = [['季別','事件編號','類別','統計類別','平日夜間或假日','通知時間','應變時段','作廢','覆核','列入正式統計','姓名','職類','主責(僅記錄)','到院時間','到院分鐘','1小時內','到院早於通知','離開或結束時間','全程時數(未裁切)','出勤時數(計分)','職類係數','積分','計分說明','完成置放時間','轉置放時間','通知到完成(分)','第一位到場到完成(分)','地點','結果','備註'].map(csvCell).join(',')];
+  evs.forEach(ev => { const e = ev.e, dc = doneCalc(e) || {}, ok = counted(e) && e.reviewed; (e.people.length ? e.people : [null]).forEach(p => {
+    const c = p ? personCalc(e, p, ev.id) : {};
+    out.push([ev.q, ev.id, e.cat, statCat(e), e.notify ? dayType(e) : '', e.notify, COVER_TXT[coverOf(e)], e.void ? '是' : '', e.reviewed ? '已覆核' : '待覆核', ok ? '是' : '否', p ? p.name : '', p ? p.role : '', p && p.lead ? '是' : '',
+      p ? p.arrive : '', c.min != null ? c.min : '', p ? (c.within ? '是' : '否') : '', c.pre ? '是（已在場）' : '', p ? (p.leave || e.end) : e.end, c.rawHrs != null ? c.rawHrs.toFixed(2) : '', c.hrs != null ? c.hrs.toFixed(2) : '', p ? c.coef : '', p && ok ? c.score : '', p ? (c.notes || []).join('；') : '',
+      e.done || '', e.esc || '', dc.fromNotify != null ? dc.fromNotify : '', dc.fromArrive != null ? dc.fromArrive : '', e.place, e.result, e.note].map(csvCell).join(','));
   }); });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\r\n')], { type:'text/csv;charset=utf-8' }));
-  a.download = '夜間出動_' + q + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  downloadCsv(out, '夜間出動_逐人明細_' + q + '.csv');
 }
 
 // ===== 單一事件：覆核／補登 =====
@@ -457,7 +584,7 @@ function renderDetail(){
     <div class="full"><label>重要事件備註</label><input type="text" id="f_note" value="${escapeHtml(e.note)}" maxlength="300"></div>
   </div><div class="hint" id="winNote" style="margin-top:8px"></div></div>`;
   html += `<div class="card tbl-wrap"><h2>出動人員</h2>
-    <table class="ppl"><thead><tr><th>姓名</th><th>職類</th><th>主責醫師</th><th>到院時間</th><th>離開時間（空白＝處置結束）</th><th>到院</th><th>積分</th><th></th></tr></thead><tbody id="pplBody"></tbody></table>
+    <table class="ppl"><thead><tr><th>姓名</th><th>職類</th><th title="當次角色，只作紀錄，不影響積分">主責（僅記錄）</th><th>到院時間</th><th>離開時間（空白＝處置結束）</th><th>到院</th><th>${DATA.role === 'admin' ? '積分／時數' : '出勤時數'}</th><th></th></tr></thead><tbody id="pplBody"></tbody></table>
     <div style="margin-top:8px"><button class="btn" type="button" id="addP">＋ 新增人員</button> <span class="hint">姓名可從已綁定成員選，或直接輸入。</span></div>
     <datalist id="memList">${DATA.members.map(m => `<option value="${escapeHtml(m.name)}">`).join('')}</datalist></div>`;
   html += `<div class="card" style="padding:10px 14px"><label style="font-size:13px;cursor:pointer"><input type="checkbox" id="f_void" ${e.void ? 'checked' : ''}> 作廢，不列入統計（測試、誤發或重複）</label>
@@ -475,17 +602,24 @@ function refreshCalc(){
   const dc = doneCalc(e);
   const cov = coverOf(e);
   $('winNote').innerHTML = (!e.notify ? '' : cov === 'notify' ? '通知時間在應變時段內。'
-      : cov === 'cross' ? '通知時間在平日上班時段，但事件延續到 16:00 以後，涵蓋應變時段，列入統計與積分（試行）。'
+      : cov === 'cross' ? '通知時間在平日上班時段，但事件延續到 16:00 以後，列入統計與積分；出勤時數自 16:00 起計（16:00 後才到院者自到院起計），16:00 前離開者不計出勤。'
       : cov === 'open' ? '<span class="bad-t">通知時間在平日上班時段（08:00–16:00）。請填結束時間：延續到 16:00 以後就列入統計，否則不列入。</span>'
       : '<span class="bad-t">通知時間在平日上班時段（08:00–16:00），事件在 16:00 前結束，不屬於應變時段，不列入統計與積分。</span>')
     + (dc ? '　完成置放：' + (dc.esc ? '轉置放後 ' : '通知後 ') + dc.fromNotify + ' 分' + (dc.fromArrive != null ? '、第一位到場後 ' + dc.fromArrive + ' 分' : '') + '。' : '');
   $('pplBody').querySelectorAll('tr[data-i]').forEach(tr => {
     const p = e.people[+tr.dataset.i]; if (!p) return;
-    const c = personCalc(e, p), a = tr.querySelector('.c-min'), b = tr.querySelector('.c-score');
+    const c = personCalc(e, p, CUR.ev ? CUR.ev.id : null), a = tr.querySelector('.c-min'), b = tr.querySelector('.c-score');
     a.textContent = c.min != null ? minTxt(c) : '—'; a.title = c.pre ? '到院早於通知時間（通知時已在現場），到院分鐘記 0' : ''; a.className = 'mono c-min ' + (c.min != null && !c.within ? 'late' : '');
-    b.innerHTML = c.score.toFixed(2) + (c.noEnd ? '<span class="hint">*</span>' : '');
+    const hTxt = (c.hrs != null ? '計分 ' + (Math.round(c.hrs * 10) / 10) + ' h' : '') + (c.rawHrs != null && (c.hrs == null || Math.abs(c.rawHrs - c.hrs) > 0.01) ? (c.hrs != null ? '／' : '') + '全程 ' + (Math.round(c.rawHrs * 10) / 10) + ' h' : '');
+    b.innerHTML = (DATA.role === 'admin' ? (c.att === true ? c.score.toFixed(2) + ' <span class="hint">×' + c.coef + '</span>' : '<span class="hint">不計</span>') : '')
+      + '<div class="hint">' + [hTxt].concat(c.notes).filter(Boolean).join('；') + '</div>';
   });
-  $('saveNote').textContent = e.people.some(p => personCalc(e, p).noEnd) ? '* 未填處置結束或離開時間者，只計基本分 1.0。' : '';
+  // 提示補登：時數會影響獎金
+  const cs = e.people.map(p => personCalc(e, p, CUR.ev ? CUR.ev.id : null)), tips = [];
+  if (e.people.some(p => !p.role)) tips.push('有人員未選職類（職類決定係數）');
+  if (cs.some(c => c.noArrive)) tips.push('有人員未填到院時間：只計出勤 1 分，不計時數');
+  if (cs.some(c => !c.noArrive && c.noEnd)) tips.push('離開與結束時間都沒有：時數無法計算');
+  $('saveNote').innerHTML = tips.length ? '<span class="bad-t">請補登：' + tips.join('；') + '。</span>' : '';
 }
 function drawPeople(){
   const e = CUR.e;

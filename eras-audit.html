@@ -46,7 +46,8 @@ header { margin:16px 0 22px; padding-bottom:20px; border-bottom:1px solid var(--
 .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
 .filters label { font-size:12px; color:var(--ink-faint); }
 .filters select { padding:6px 10px; border:1px solid var(--border-strong); border-radius:3px; font-size:13px; background:#fff; font-family:inherit; }
-.kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+.kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
+@media (max-width:1000px){ .kpis { grid-template-columns:repeat(3,1fr); } }
 @media (max-width:760px){ .kpis { grid-template-columns:repeat(2,1fr); } }
 .kpi { background:var(--paper); border:1px solid var(--border); border-radius:6px; padding:12px 14px; }
 .kpi .lbl { font-size:12px; color:var(--ink-faint); }
@@ -68,6 +69,7 @@ table.list tr.case:hover { background:#FBF8F2; cursor:pointer; }
 .tag.st-miss { background:var(--warn-bg); color:var(--warn); }
 .tag.st-ok { background:var(--success-bg); color:var(--success); }
 .tag.st-lock { background:#E7ECF3; color:var(--navy); }
+.bad-t { color:var(--error); }
 .tag.sample { background:#FBEFEE; color:var(--error); }
 .bar { position:relative; width:90px; height:8px; background:#EFEAE0; border-radius:4px; display:inline-block; vertical-align:middle; margin-right:6px; }
 .bar > i { position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--teal); }
@@ -119,6 +121,27 @@ table.rep td.num { font-family:'JetBrains Mono',monospace; text-align:right; }
 .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 @media (max-width:860px){ .two { grid-template-columns:1fr; } }
 footer { margin-top:30px; text-align:center; font-size:12px; color:var(--ink-faint); }
+/* ★2026-12-23 每季結算表、列印 */
+.kpi .val.wait { color:var(--warn); } .kpi .val.off { color:var(--ink-faint); }
+table.settle { width:100%; border-collapse:collapse; font-size:14px; }
+table.settle th, table.settle td { padding:8px 10px; border-bottom:1px solid #F0ECE4; text-align:left; vertical-align:top; }
+table.settle th { color:var(--ink-faint); font-weight:500; font-size:12px; }
+table.settle td.num { font-family:'JetBrains Mono',monospace; white-space:nowrap; }
+.pill { display:inline-block; font-size:12px; font-weight:600; padding:1px 10px; border-radius:10px; white-space:nowrap; }
+.pill.Y { background:var(--success-bg); color:var(--success); } .pill.N { background:var(--error-bg); color:var(--error); }
+.pill.W { background:var(--warn-bg); color:#7A5A12; } .pill.U { background:var(--na-bg); color:var(--na); }
+.sum-line { margin-top:12px; font-size:15px; } .sum-line b { font-family:'JetBrains Mono',monospace; font-size:20px; color:var(--teal); }
+.print-head { display:none; }
+@media print {
+  body { background:#fff; padding:0; font-size:12px; }
+  .key-bar, .tabs, .filters, .kpis, #paneCases, #detail, .alert, .no-print, .btn, .role-tag, footer { display:none !important; }
+  .pii { display:none !important; }   /* 季報表列印不列病人識別資料（實施辦法第七節） */
+  header { margin:0 0 8px; padding-bottom:8px; }
+  .print-head { display:block; font-size:12px; margin-bottom:10px; }
+  .card { border:1px solid #bbb; break-inside:avoid; padding:10px 12px; margin-bottom:10px; }
+  .two { grid-template-columns:1fr; }
+  table.rep, table.settle, table.list { font-size:11px; }
+}
 </style>
 </head>
 <body>
@@ -167,21 +190,23 @@ footer { margin-top:30px; text-align:center; font-size:12px; color:var(--ink-fai
 
   <section id="paneReport" style="display:none"></section>
 
-  <footer>心臟外科手術病人管理系統 · ERAS 核心查核 · 自動項目每次開啟時由原始表單重新判定，季別鎖定後固定</footer>
+  <footer>心臟外科手術病人管理系統 · ERAS 核心查核 · 自動項目每次開啟時由原始表單重新判定；季報表以列印留存作為核發依據，平台資料保留補登</footer>
 </div>
 
 <div id="detail"><div class="panel" id="panel"></div></div>
 
+<script src="lib/stent-judge.js"></script>
 <script>
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzr5eDnHyyq2hWZJ1pD4x5z7h8LkabeZMNDcl6o1lWx0e3bE4CLDCkmqYCzPA1qagU2ug/exec';
 const $ = (id) => document.getElementById(id);
 function escapeHtml(s){ if(s==null) return ''; return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const RES_TXT = { Y:'達成', N:'未達成', NA:'不適用', P:'待追蹤' };
 const VER_TXT = { cardiac:'心臟手術', stent:'主動脈支架' };
-// 計畫書目標（民國年）：遵從率；呼吸訓練、24h 行走僅 116 年有明訂
-const TARGET = { rate:{116:70,117:80,118:90}, breath:{116:50}, walk:{116:70} };
+// 目標（民國年）：依「Cardiac ERAS 執行品質專案獎金實施辦法」v3 第四節（2026-12-23 補 117、118 年）；支架出院率目標由 stent24.js 的 ST_TARGETS 帶入
+const TARGET = { rate:{116:70,117:80,118:90}, breath:{116:50,117:75,118:90}, walk:{116:70,117:80,118:90} };
+const SJ = window.StentJudge;
 
-let DATA = null, CUR = null, curTab = 'cases';
+let DATA = null, STENT = null, CUR = null, curTab = 'cases';
 
 // ===== 通行碼／查核者 =====
 if (window.location.hash.startsWith('#k=')) $('doctor_key').value = decodeURIComponent(window.location.hash.slice(3));
@@ -220,17 +245,21 @@ async function load(keepQ){
   hideAlerts();
   $('caseBody').innerHTML = '<tr><td colspan="7"><span class="loading"></span>載入中…（需讀取全部病人，約 10–20 秒）</td></tr>';
   try {
-    const d = await jsonp({ action:'auditList', key, q:'all' });
+    // ★2026-12-23 同時讀支架路徑資料（季報表第四項指標「支架24小時內出院率」沿用支架頁的數字與判定）
+    const [d, st] = await Promise.all([jsonp({ action:'auditList', key, q:'all' }), jsonp({ action:'stentList', key }).catch(() => null)]);
+    STENT = st && st.ok ? st : null;
     if (!d || !d.ok) { showErr(d && d.error === 'unauthorized' ? '通行碼錯誤' : '載入失敗：' + (d && d.error || '')); $('caseBody').innerHTML=''; return; }
     DATA = d;
     $('roleTag').textContent = d.role === 'admin' ? '管理' : '團隊';
     const prev = keepQ ? $('fQ').value : '';
-    $('fQ').innerHTML = d.quarters.map(x => `<option value="${x.q}">${qLabel(x.q)}（${x.n}）${d.locks[x.q] && d.locks[x.q].locked ? ' 🔒' : ''}</option>`).join('') + '<option value="all">全部</option>';
+    const yrs = [...new Set(d.quarters.map(x => parseInt(x.q, 10)))].sort((a, b) => b - a);   // ★全年（全年結算）
+    $('fQ').innerHTML = d.quarters.map(x => `<option value="${x.q}">${qLabel(x.q)}（${x.n}）${d.locks[x.q] && d.locks[x.q].locked ? ' 🔒' : ''}</option>`).join('')
+      + yrs.map(y => `<option value="Y${y}">${y} 年全年（${d.cases.filter(c => c.q.indexOf(y + 'Q') === 0).length}）</option>`).join('') + '<option value="all">全部</option>';
     if (prev && [...$('fQ').options].some(o=>o.value===prev)) $('fQ').value = prev;
     render();
   } catch (err) { showErr(err.message); $('caseBody').innerHTML=''; }
 }
-function qLabel(q){ const m = /^(\d+)Q(\d)$/.exec(q); return m ? `${m[1]} 年第 ${m[2]} 季` : q; }
+function qLabel(q){ let m = /^(\d+)Q(\d)$/.exec(q); if (m) return `${m[1]} 年第 ${m[2]} 季`; m = /^Y(\d+)$/.exec(q); return m ? `${m[1]} 年全年` : (q === 'all' ? '全部' : q); }
 ['fQ','fV','fS'].forEach(id => $(id).addEventListener('change', render));
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
@@ -251,7 +280,7 @@ function casesInView(ignoreStatus){
   if (!DATA) return [];
   const q = $('fQ').value, v = $('fV').value, s = ignoreStatus ? '' : $('fS').value;
   const sample = (DATA.locks[q] && DATA.locks[q].sample) || [];
-  return DATA.cases.filter(c => (q === 'all' || c.q === q) && (!v || c.version === v) && (
+  return DATA.cases.filter(c => SJ.inScope(c, q) && (!v || c.version === v) && (
     !s || (s === 'no' && !c.audited && !c.locked) || (s === 'miss' && c.audited && c.manualMissing > 0) || (s === 'ok' && c.audited && !c.manualMissing) || (s === 'sample' && sample.indexOf(c.pk) >= 0)));
 }
 
@@ -259,18 +288,67 @@ function casesInView(ignoreStatus){
 function kpiOf(cases){
   const rates = cases.filter(c => c.rate != null).map(c => c.rate);
   const mean = rates.length ? Math.round(rates.reduce((a,b)=>a+b,0)/rates.length*10)/10 : null;
-  const prop = (key) => { let y=0,n=0; cases.forEach(c => { const idx = DATA.kpi[key][c.version]-1; const r = c.r[idx]; if (r==='Y') y++; else if (r==='N') n++; }); return { y, d:y+n, v: (y+n) ? Math.round(y/(y+n)*1000)/10 : null }; };
-  return { n: cases.length, mean, breath: prop('breath'), walk: prop('walk'), audited: cases.filter(c=>c.audited||c.locked).length,
+  // 呼吸訓練、行走：心臟手術與主動脈支架合併計算（實施辦法第四節）；by 另列兩類各自的分子分母
+  const prop = (key) => { let y=0,n=0; const by = { cardiac:[0,0], stent:[0,0] };
+    cases.forEach(c => { const idx = DATA.kpi[key][c.version]-1; const r = c.r[idx]; if (r==='Y') { y++; by[c.version][0]++; by[c.version][1]++; } else if (r==='N') { n++; by[c.version][1]++; } });
+    return { y, d:y+n, v: (y+n) ? Math.round(y/(y+n)*1000)/10 : null, by }; };
+  return { n: cases.length, rated: rates.length, mean, breath: prop('breath'), walk: prop('walk'), audited: cases.filter(c=>c.audited||c.locked).length,
     pending: cases.filter(c => c.r.indexOf('P') >= 0).length };
 }
+const byTxt = (p) => `心臟 ${p.by.cardiac[0]}／${p.by.cardiac[1]}、支架 ${p.by.stent[0]}／${p.by.stent[1]}`;
+/* ★2026-12-23 每季（或全年）結算：四項核發指標、達標項數、核發比例。不受「版本」篩選影響，一律用該期全部個案。 */
+function payRatio(listed, met){ return listed === 4 ? (met >= 4 ? 100 : met === 3 ? 80 : 50) : (met >= 3 ? 100 : met === 2 ? 80 : 50); }
+function settle(scope){
+  const roc = SJ.rocOf(scope), cases = DATA.cases.filter(c => SJ.inScope(c, scope)), k = kpiOf(cases);
+  const tg = (key) => roc != null && TARGET[key][roc] != null ? TARGET[key][roc] : null;
+  const rows = [
+    { key:'rate', name:'ERAS核心項目遵從率', target: tg('rate'), value: k.mean, frac: k.rated + ' 例之個案遵從率平均', sub:'' },
+    { key:'breath', name:'圍術期呼吸訓練完成率', target: tg('breath'), value: k.breath.v, frac: k.breath.y + '／' + k.breath.d, sub: byTxt(k.breath) },
+    { key:'walk', name:'拔管後24小時內行走達成率', target: tg('walk'), value: k.walk.v, frac: k.walk.y + '／' + k.walk.d, sub: byTxt(k.walk) }
+  ];
+  rows.forEach(r => { r.status = r.target == null ? 'na' : (r.value != null && r.value >= r.target ? 'met' : 'unmet'); if (r.target != null && r.value == null) r.sub = '無適用個案，列為未達標'; });
+  const V = STENT ? SJ.verdict(STENT.cases, STENT.targets, STENT.reviews || {}, scope) : null;
+  const sr = { key:'stent', name:'主動脈支架手術24小時內出院率（含安全指標）', target: V && V.dc ? V.dc.target : null, value: V && V.dc ? V.dc.rate : null,
+    frac: V && V.dc ? V.dc.a + '／' + V.dc.b : '—', status: V ? V.status : 'err', V, sub:'' };
+  if (!V) sr.sub = '支架路徑資料載入失敗，請重新載入';
+  else if (V.status === 'unlisted') sr.sub = '本期支架個案都已完成選案評估，沒有符合選案標準者，此項不列入';
+  else if (V.status === 'incomplete') {   // ★資料沒填不等於沒發生、沒評估不等於不符合：先列待補，比例不定案
+    const m = V.missing, parts = [];
+    if (m.unassessed.length) parts.push('未完成選案評估 ' + m.unassessed.length + ' 例');
+    if (m.elig.length) parts.push('符合選案但缺離院時間或路徑結果 ' + m.elig.length + ' 例');
+    m.safety.forEach(x => parts.push(x.short + '未填 ' + x.cases.length + ' 例'));
+    sr.sub = '待補：' + parts.join('；') + '（請到支架 24 小時出院路徑頁補登）' + (V.reasons.length ? '。目前已知：' + V.reasons.join('；') : '');
+  }
+  else if (V.status !== 'na') sr.sub = '安全指標 ' + V.safety.filter(x => x.met === true).length + '／5 達標' + (V.reasons.length ? '；' + V.reasons.join('；') : '') + (V.pending.length ? '；' + V.pending.join('；') : '');
+  if (V && V.under30 && V.status !== 'na') sr.sub += (sr.sub ? '。' : '') + '循路徑出院者未滿 30 日 ' + V.under30 + ' 例，先以已知結果判定';
+  rows.push(sr);
+  const hasTarget = rows[0].target != null;
+  // 前三項確定；支架這一項可能還沒定案（待補資料、待查核者判定、資料未載入）→ 列出補齊後可能的核發比例
+  const base = rows.slice(0, 3).filter(r => r.status === 'met').length;
+  const outcomes = !V ? ['met', 'unmet', 'unlisted'] : (V.outcomes.length ? V.outcomes : [V.status]);
+  const open = sr.status === 'pending' || sr.status === 'incomplete' || sr.status === 'err';
+  const calc = (o) => { const listed = 3 + (o === 'unlisted' ? 0 : 1), met = base + (o === 'met' ? 1 : 0); return { listed, met, ratio: payRatio(listed, met) }; };
+  const first = calc(open ? 'unmet' : outcomes[0]);
+  const ratios = hasTarget ? [...new Set(outcomes.map(o => calc(o).ratio))].sort((a, b) => a - b) : [];
+  return { scope, roc, n: cases.length, k, rows, V, hasTarget, base, open, listed: open ? 4 : first.listed, met: open ? base : first.met, ratio: hasTarget && !open ? first.ratio : null, ratios };
+}
+const ST_PILL = { met:['Y','達標'], unmet:['N','未達標'], incomplete:['W','待補資料'], pending:['W','待查核者判定'], unlisted:['U','不列入'], na:['U','無目標'], err:['W','資料未載入'] };
 function renderKpis(cases){
-  const k = kpiOf(cases), q = $('fQ').value, roc = /^\d+/.test(q) ? parseInt(q,10) : null;
+  const k = kpiOf(cases), q = $('fQ').value, roc = SJ.rocOf(q);
   const tgt = (key) => roc && TARGET[key][roc] != null ? TARGET[key][roc] : null;
   const cell = (lbl, v, t, sub) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val ${v!=null && t!=null && v<t ? 'bad':''}">${v==null?'—':v+'%'}</div><div class="sub">${t!=null?'目標 ≥'+t+'%　':''}${sub}</div></div>`;
+  // 第四項：支架24小時內出院率（沿用支架頁；不受版本篩選影響）
+  const V = STENT ? SJ.verdict(STENT.cases, STENT.targets, STENT.reviews || {}, q) : null;
+  let stCell;
+  if (!V) stCell = `<div class="kpi"><div class="lbl">支架24小時內出院率</div><div class="val off">—</div><div class="sub">支架路徑資料未載入</div></div>`;
+  else if (V.status === 'na') { const kk = V.k.dc24; stCell = `<div class="kpi"><div class="lbl">支架24小時內出院率</div><div class="val">${kk.b ? V.k.r(kk.a, kk.b) + '%' : '—'}</div><div class="sub">${kk.a}／${kk.b}　${roc ? '此年度無目標' : '選單一季或全年才判定'}</div></div>`; }
+  else if (V.status === 'unlisted') stCell = `<div class="kpi"><div class="lbl">支架24小時內出院率</div><div class="val off">—</div><div class="sub">目標 ≥${V.dc.target}%　無符合選案個案，不列入</div></div>`;
+  else stCell = `<div class="kpi"><div class="lbl">支架24小時內出院率</div><div class="val ${V.status === 'unmet' ? 'bad' : (V.status === 'pending' || V.status === 'incomplete') ? 'wait' : ''}">${V.dc.rate != null ? V.dc.rate + '%' : '—'}</div><div class="sub">目標 ≥${V.dc.target}%　${V.dc.a}／${V.dc.b}　<span class="pill ${ST_PILL[V.status][0]}">${ST_PILL[V.status][1]}${V.status === 'incomplete' ? ' ' + V.missing.total + ' 處' : ''}</span></div></div>`;
   $('kpis').innerHTML =
     cell('整體遵從率（個案遵從率平均）', k.mean, tgt('rate'), k.n+' 例') +
-    cell('呼吸訓練完成率', k.breath.v, tgt('breath'), k.breath.y+'／'+k.breath.d) +
-    cell('拔管後 24 小時內行走達成率', k.walk.v, tgt('walk'), k.walk.y+'／'+k.walk.d) +
+    cell('呼吸訓練完成率', k.breath.v, tgt('breath'), k.breath.y+'／'+k.breath.d+'<br>'+byTxt(k.breath)) +
+    cell('拔管後 24 小時內行走達成率', k.walk.v, tgt('walk'), k.walk.y+'／'+k.walk.d+'<br>'+byTxt(k.walk)) +
+    stCell +
     `<div class="kpi"><div class="lbl">已查核</div><div class="val">${k.audited}<span style="font-size:14px;color:var(--ink-faint)">／${k.n}</span></div><div class="sub">待追蹤（出院未滿30天）${k.pending} 例</div></div>`;
 }
 
@@ -451,9 +529,13 @@ async function saveCase(){
 // ===== 季報表 =====
 function renderReport(){
   const q = $('fQ').value, cases = casesInView(true), lk = DATA.locks[q] || {};
-  const isQ = q !== 'all';
+  const isQ = SJ.isQuarter(q), roc = SJ.rocOf(q);
   let html = '';
   if (!cases.length) { $('paneReport').innerHTML = '<div class="card hint">此季別沒有個案。</div>'; return; }
+  const now = new Date(), p2 = n => String(n).padStart(2, '0');
+  html += `<div class="print-head"><b>Cardiac ERAS 核心查核季報表　${qLabel(q)}</b>　產出時間 ${now.getFullYear()}-${p2(now.getMonth()+1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}　查核者 ${escapeHtml($('filler').value.trim() || '＿＿＿＿')}<br>本表列印後即為該期核發依據；平台資料仍可補登，補登後的差異於全年結算時更正。本表不列病人識別資料。</div>`;
+  html += settleCard(q);
+  if (isQ) html += prevPendingCard(q);
   // 逐項達成率
   const itemTable = (ver) => {
     const cs = cases.filter(c => c.version === ver); if (!cs.length) return '';
@@ -467,29 +549,73 @@ function renderReport(){
   html += `<div class="two"><div>${itemTable('cardiac')}</div><div>${itemTable('stent')}</div></div>`;
   // 改判與版本切換
   const ovRows = [];
-  cases.forEach(c => { if (c.version !== c.autoVersion) ovRows.push(`<tr><td class="mono">${c.date}</td><td>${escapeHtml(c.name)}</td><td>版本 ${VER_TXT[c.autoVersion]} → ${VER_TXT[c.version]}</td><td>${escapeHtml(c.versionReason)}</td></tr>`);
-    (c.overrides||[]).forEach(o => ovRows.push(`<tr><td class="mono">${c.date}</td><td>${escapeHtml(c.name)}</td><td>第 ${o[0]} 項 ${RES_TXT[o[1]]} → ${RES_TXT[o[2]]}</td><td>${escapeHtml(o[3])}</td></tr>`)); });
-  html += `<div class="card"><h2>版本切換與改判紀錄（${ovRows.length}）</h2>${ovRows.length ? `<table class="rep"><thead><tr><th>手術日</th><th>姓名</th><th>內容</th><th>理由</th></tr></thead><tbody>${ovRows.join('')}</tbody></table>` : '<p class="hint">無。</p>'}</div>`;
+  cases.forEach(c => { if (c.version !== c.autoVersion) ovRows.push(`<tr><td class="mono">${c.date}</td><td class="pii">${escapeHtml(c.name)}</td><td>版本 ${VER_TXT[c.autoVersion]} → ${VER_TXT[c.version]}</td><td>${escapeHtml(c.versionReason)}</td></tr>`);
+    (c.overrides||[]).forEach(o => ovRows.push(`<tr><td class="mono">${c.date}</td><td class="pii">${escapeHtml(c.name)}</td><td>第 ${o[0]} 項 ${RES_TXT[o[1]]} → ${RES_TXT[o[2]]}</td><td>${escapeHtml(o[3])}</td></tr>`)); });
+  html += `<div class="card"><h2>版本切換與改判紀錄（${ovRows.length}）</h2>${ovRows.length ? `<table class="rep"><thead><tr><th>手術日</th><th class="pii">姓名</th><th>內容</th><th>理由</th></tr></thead><tbody>${ovRows.join('')}</tbody></table>` : '<p class="hint">無。</p>'}</div>`;
   // 抽查
   if (isQ) {
     const smp = lk.sample || [];
-    const sRows = smp.map(pk => { const c = DATA.cases.find(x => x.pk === pk); return c ? `<tr class="case" data-pk="${escapeHtml(pk)}"><td class="mono">${c.date}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.surgery)}</td><td>${escapeHtml(c.sampleResult || '未核對')}</td></tr>` : ''; }).join('');
-    html += `<div class="card"><h2>10% 病歷核對抽查</h2>${smp.length ? `<p class="hint">產生時間 ${escapeHtml(lk.sampleAt)}，點選個案登錄核對結果。</p><table class="list"><thead><tr><th>手術日</th><th>姓名</th><th>術式</th><th>核對結果</th></tr></thead><tbody>${sRows}</tbody></table>` : '<p class="hint">尚未產生抽查名單。</p>'}
+    const sRows = smp.map(pk => { const c = DATA.cases.find(x => x.pk === pk); return c ? `<tr class="case" data-pk="${escapeHtml(pk)}"><td class="mono">${c.date}</td><td class="pii">${escapeHtml(c.name)}</td><td>${escapeHtml(c.surgery)}</td><td>${escapeHtml(c.sampleResult || '未核對')}</td></tr>` : ''; }).join('');
+    html += `<div class="card"><h2>10% 病歷核對抽查</h2>${smp.length ? `<p class="hint">產生時間 ${escapeHtml(lk.sampleAt)}，點選個案登錄核對結果。</p><table class="list"><thead><tr><th>手術日</th><th class="pii">姓名</th><th>術式</th><th>核對結果</th></tr></thead><tbody>${sRows}</tbody></table>` : '<p class="hint">尚未產生抽查名單。</p>'}
       ${lk.locked ? '' : `<p style="margin-top:10px"><button class="btn" id="sampleBtn">${smp.length ? '重新產生抽查名單' : '產生抽查名單'}</button></p>`}</div>`;
   }
-  // 匯出與鎖定
-  html += `<div class="card"><h2>匯出與鎖定</h2><p><button class="btn" id="csvBtn">匯出逐案查核結果（Excel 可開啟的 CSV）</button></p>`;
-  if (isQ) {
-    if (lk.locked) html += `<p class="hint" style="margin-top:10px">🔒 ${qLabel(q)} 已於 ${escapeHtml(lk.lockedAt)} 由 ${escapeHtml(lk.lockedBy)} 鎖定，作為獎金核發依據。</p>${DATA.role==='admin'?'<p><button class="btn" id="unlockBtn">解除鎖定（管理員）</button></p>':''}`;
-    else html += DATA.role === 'admin' ? `<p style="margin-top:10px"><button class="btn primary" id="lockBtn">鎖定 ${qLabel(q)}</button></p><p class="hint">鎖定會把本季全部個案（含未查核者）的當下判定寫入快照，之後原始資料再改也不影響本季結果。</p>` : '<p class="hint" style="margin-top:10px">季別鎖定由管理員執行。</p>';
-  }
+  // ★2026-12-23 匯出與列印：平台不再鎖定季別（資料保留補登），報表以列印留存作為該期核發依據
+  html += `<div class="card no-print"><h2>匯出與列印</h2><p><button class="btn primary" id="printBtn">列印${isQ || roc ? qLabel(q) : ''}報表（留存作為核發依據）</button> <button class="btn" id="csvBtn">匯出逐案查核結果（Excel 可開啟的 CSV）</button></p>
+    <p class="hint" style="margin-top:8px">平台不鎖定季別，之後仍可補登；列印（或另存 PDF）的報表就是當期的核發依據。列印版不含病人姓名。補登造成的差異，在「全年」報表重新計算時更正。</p>`;
+  if (isQ && lk.locked) html += `<p class="hint" style="margin-top:10px">🔒 ${qLabel(q)} 曾於 ${escapeHtml(lk.lockedAt)} 由 ${escapeHtml(lk.lockedBy)} 鎖定，目前顯示的是當時的快照，補登不會反映。${DATA.role==='admin'?'':'如需恢復即時計算，請管理員解除鎖定。'}</p>${DATA.role==='admin'?'<p><button class="btn" id="unlockBtn">解除鎖定，恢復即時計算（管理員）</button></p>':''}`;
   html += '</div>';
   $('paneReport').innerHTML = html;
   $('paneReport').querySelectorAll('tr.case').forEach(tr => tr.addEventListener('click', () => openCase(tr.dataset.pk)));
   if ($('csvBtn')) $('csvBtn').addEventListener('click', () => exportCsv(cases, q));
+  if ($('printBtn')) $('printBtn').addEventListener('click', () => window.print());
   if ($('sampleBtn')) $('sampleBtn').addEventListener('click', async () => { if (!confirm('隨機抽出本季 10% 個案（至少 1 例）？' + ((lk.sample||[]).length ? '會取代目前的名單。' : ''))) return; await post({ action:'auditSample', q }); showOk('已產生抽查名單，重新整理中…'); setTimeout(() => load(true), 1500); });
-  if ($('lockBtn')) $('lockBtn').addEventListener('click', async () => { const f = $('filler').value.trim(); if (!f) { alert('請先填寫查核者姓名'); return; } if (!confirm('確定鎖定 ' + qLabel(q) + '？')) return; await post({ action:'lockAuditQuarter', q, filler:f }); showOk('已送出鎖定，重新整理中…'); setTimeout(() => load(true), 3000); });
   if ($('unlockBtn')) $('unlockBtn').addEventListener('click', async () => { if (!confirm('確定解除 ' + qLabel(q) + ' 的鎖定？')) return; await post({ action:'lockAuditQuarter', q, unlock:'1', filler:$('filler').value.trim() }); showOk('已解除鎖定，重新整理中…'); setTimeout(() => load(true), 1500); });
+}
+/* ★2026-12-23 每季結算表（實施辦法附表一）；全年時加列各季結果供對照 */
+function settleRowsHtml(S){
+  return S.rows.map(r => { const [pc, pt] = ST_PILL[r.status];
+    return `<tr><td>${r.name}${r.sub ? '<div class="hint">' + escapeHtml(r.sub) + '</div>' : ''}</td><td class="num">${r.target != null ? '≥' + r.target + '%' : '—'}</td><td class="num">${r.frac}</td><td class="num">${r.value != null ? r.value + '%' : '—'}</td><td><span class="pill ${pc}">${pt}</span></td></tr>`; }).join('');
+}
+function ratioTxt(S){
+  if (!S.hasTarget) return '此年度沒有核發目標';
+  if (S.open) {   // 支架這一項未定案：比例先不定案，只列可能值
+    const why = S.rows[3].status === 'incomplete' ? '待補資料' : (S.rows[3].status === 'pending' ? '待查核者判定' : '資料未載入');
+    return `前三項達標 <b>${S.base}</b>／3　核發比例 <b class="bad-t">未定案</b><span class="hint">　支架出院率${why}；${S.ratios.length === 1 ? '補齊後仍為 ' + S.ratios[0] + '%' : '補齊後為 ' + S.ratios.join('% 或 ') + '%'}</span>`;
+  }
+  return `達標項數 <b>${S.met}</b>／${S.listed}　核發比例 <b>${S.ratio}%</b>`
+    + (S.listed === 3 ? '<span class="hint">　本期支架個案都已評估、無符合選案者，以三項判定（三項 100%、二項 80%、一項以下 50%）</span>' : '<span class="hint">　四項 100%、三項 80%、二項以下 50%</span>');
+}
+function settleCard(q){
+  if (q === 'all') return '<div class="card hint">結算表請選單一季或全年。</div>';
+  const S = settle(q), roc = S.roc, isQ = SJ.isQuarter(q);
+  let h = `<div class="card"><h2>${isQ ? '每季結算表' : '全年結算表'}（${qLabel(q)}，${S.n} 例）</h2>
+    <table class="settle"><thead><tr><th>指標</th><th>目標</th><th>分子／分母</th><th>結果</th><th>達標</th></tr></thead><tbody>${settleRowsHtml(S)}</tbody></table>
+    <div class="sum-line">${ratioTxt(S)}</div>
+    <p class="hint" style="margin-top:6px">${$('fV').value ? '結算表一律用全部個案計算，不受上方「版本」篩選影響。' : ''}前三項跨心臟手術與主動脈支架手術合併計算。${isQ ? '' : '全年結算以目前平台的全年資料（含各季報表列印後的補登）重新計算，不改動已列印的各季報表。'}</p>`;
+  if (!isQ && roc) {
+    const qs = [1,2,3,4].map(i => roc + 'Q' + i).filter(x => DATA.cases.some(c => c.q === x));
+    h += `<table class="settle" style="margin-top:12px"><thead><tr><th>各季（目前資料）</th><th>遵從率</th><th>呼吸訓練</th><th>行走</th><th>支架出院率</th><th>達標項數</th><th>核發比例</th></tr></thead><tbody>`
+      + qs.map(x => { const Q = settle(x); const c = r => `<td class="num">${r.value != null ? r.value + '%' : '—'} <span class="pill ${ST_PILL[r.status][0]}">${ST_PILL[r.status][1]}</span></td>`;
+        return `<tr><td>${qLabel(x)}（${Q.n} 例）</td>${Q.rows.map(c).join('')}<td class="num">${Q.open ? Q.base + '／3＋？' : Q.met + '／' + Q.listed}</td><td class="num">${!Q.hasTarget ? '—' : (Q.open ? '未定案' : Q.ratio + '%')}</td></tr>`; }).join('')
+      + '</tbody></table><p class="hint" style="margin-top:6px">各季數字為目前資料重算的結果，可能與當時列印的季報表不同（補登所致）；核發仍以當時列印的季報表為準，差異在全年結算更正。</p>';
+  }
+  return h + '</div>';
+}
+/* ★2026-12-23 上季待追蹤個案完成情形（查核表第七節）：上一季報表時（次月 10 日）出院未滿 30 天的個案，30 天追蹤現在的登錄情形 */
+function prevPendingCard(q){
+  const pq = SJ.prevQ(q), m = /^(\d+)Q(\d)$/.exec(pq); if (!m) return '';
+  let yy = +m[1] + 1911, mm = +m[2] * 3 + 1; if (mm > 12) { mm = 1; yy++; }
+  const cutoff = yy + '-' + String(mm).padStart(2, '0') + '-10';
+  const cs = DATA.cases.filter(c => c.q === pq);
+  const idx = (c) => DATA.items[c.version].length - 1;   // 30 天追蹤是各版本最後一項
+  const was = cs.filter(c => (c.fuDue && c.fuDue > cutoff) || (!c.fuDue && c.r[idx(c)] === 'P'));
+  if (!cs.length) return `<div class="card"><h2>上季待追蹤個案完成情形</h2><p class="hint">${qLabel(pq)} 沒有個案。</p></div>`;
+  const done = was.filter(c => c.r[idx(c)] === 'Y'), over = was.filter(c => c.r[idx(c)] === 'N'), still = was.filter(c => c.r[idx(c)] === 'P');
+  const rest = over.concat(still);
+  return `<div class="card"><h2>上季待追蹤個案完成情形（${qLabel(pq)}）</h2>
+    <p>上季報表時出院未滿 30 天（30 天追蹤列為待追蹤）共 <b>${was.length}</b> 例：已登錄 <b>${done.length}</b> 例、已滿 30 天仍未登錄 <b class="${over.length ? 'bad-t' : ''}">${over.length}</b> 例、仍未滿 30 天或尚未出院 <b>${still.length}</b> 例。</p>
+    ${rest.length ? `<table class="rep" style="margin-top:8px"><thead><tr><th>手術日</th><th class="pii">姓名</th><th>版本</th><th>滿 30 天日期</th><th>現況</th></tr></thead><tbody>${rest.map(c => `<tr><td class="mono">${c.date}</td><td class="pii">${escapeHtml(c.name)}</td><td>${VER_TXT[c.version]}</td><td class="mono">${c.fuDue || '尚未出院'}</td><td>${c.r[idx(c)] === 'N' ? '<span class="pill N">未登錄</span>' : '<span class="pill U">待追蹤</span>'}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="hint" style="margin-top:6px">以上季次月 10 日（${cutoff}）為報表時點推算。補登後，上季的 30 天追蹤項目在全年結算時計入。</p></div>`;
 }
 function exportCsv(cases, q){
   const maxN = 18;

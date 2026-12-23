@@ -152,6 +152,20 @@ footer { margin-top:30px; text-align:center; font-size:12px; color:var(--ink-fai
 .fu-row input, .fu-row select { padding:4px 8px; border:1px solid var(--border-strong); border-radius:3px; font-size:13px; font-family:inherit; width:100%; }
 .flag { display:inline-block; font-size:11px; padding:0 6px; border-radius:8px; background:var(--error-bg); color:var(--error); margin-right:3px; }
 .ok-t { color:var(--success); } .bad-t { color:var(--error); }
+/* ★2026-12-23 出院率總判定、核發判定標記、安全指標逐案檢討 */
+.vbox { border-radius:6px; padding:12px 16px; margin-bottom:12px; font-size:14px; border:1px solid var(--border); background:var(--paper); }
+.vbox.met { background:var(--success-bg); color:var(--success); border-color:#D3E3D6; }
+.vbox.unmet { background:var(--error-bg); color:var(--error); border-color:#F0D3D1; }
+.vbox.pending, .vbox.incomplete { background:var(--warn-bg); color:#7A5A12; border-color:#EBD9A8; }
+.flag.todo { background:var(--warn-bg); color:#7A5A12; }
+.vbox b { font-weight:700; } .vbox ul { margin:6px 0 0 20px; font-size:13px; font-weight:400; }
+.ind .role { float:right; font-size:10px; padding:0 6px; border-radius:8px; background:var(--na-bg); color:var(--na); }
+.ind .role.pay { background:#E7EEF0; color:var(--teal); }
+.ind.wait { border-left-color:var(--warn); }
+.rv-row { display:grid; grid-template-columns:230px 150px 1fr; gap:8px 12px; align-items:start; padding:8px 0; border-bottom:1px solid #F3EFE7; font-size:13px; }
+.rv-row:last-of-type { border-bottom:none; }
+@media (max-width:760px){ .rv-row { grid-template-columns:1fr; } }
+.rv-row select, .rv-row input { padding:4px 8px; border:1px solid var(--border-strong); border-radius:3px; font-size:13px; font-family:inherit; width:100%; }
 </style>
 </head>
 <body>
@@ -181,8 +195,10 @@ footer { margin-top:30px; text-align:center; font-size:12px; color:var(--ink-fai
     <span class="hint" id="yearNote"></span>
   </div>
 
+  <div id="verdictBox"></div>
   <div id="stopBox"></div>
   <div class="ind-grid" id="inds"></div>
+  <div id="reviewBox"></div>
 
   <div class="card tbl-wrap">
     <table class="list">
@@ -191,16 +207,18 @@ footer { margin-top:30px; text-align:center; font-size:12px; color:var(--ink-fai
     </table>
   </div>
 
-  <footer>心臟外科手術病人管理系統 · 支架 24 小時內出院路徑 · 依「選案標準與安全監測指標」；選案評估、出院檢核與追蹤同步帶入 ERAS 核心查核支架版第 2、10、11 項</footer>
+  <footer>心臟外科手術病人管理系統 · 支架 24 小時內出院路徑 · 依「選案標準與安全監測指標」與「ERAS 執行品質專案獎金實施辦法」第四節；選案評估、出院檢核與追蹤同步帶入 ERAS 核心查核支架版第 2、10、11 項</footer>
 </div>
 
 <div id="detail"><div class="panel" id="panel"></div></div>
 
+<script src="lib/stent-judge.js"></script>
 <script>
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzr5eDnHyyq2hWZJ1pD4x5z7h8LkabeZMNDcl6o1lWx0e3bE4CLDCkmqYCzPA1qagU2ug/exec';
 const $ = (id) => document.getElementById(id);
 function escapeHtml(s){ if(s==null) return ''; return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const OUTCOMES = ['循路徑出院', '路徑中止', '未納入路徑'];
+const ACC_NONE = '無';   // 穿刺處併發症「無」（與 stent24.js 的 ST_ACCESS_NONE 相同）
 const OUT_HINT = { '循路徑出院':'評核通過，由加護病房於抵達後 24 小時內直接出院', '路徑中止':'已選案但未能由加護病房於 24 小時內直接出院（轉一般病房或延後出院）', '未納入路徑':'不符合選案標準，或未採用本路徑' };
 let DATA = null, CUR = null;
 
@@ -245,86 +263,109 @@ async function load(keepQ){
     DATA = d;
     $('roleTag').textContent = d.role === 'admin' ? '管理' : '團隊';
     const prev = keepQ ? $('fQ').value : '';
-    $('fQ').innerHTML = d.quarters.map(x => `<option value="${x.q}">${qLabel(x.q)}（${x.n}）</option>`).join('') + '<option value="all">全部</option>';
+    const yrs = [...new Set(d.quarters.map(x => parseInt(x.q, 10)))].sort((a, b) => b - a);   // ★2026-12-23 全年（全年結算用）
+    $('fQ').innerHTML = d.quarters.map(x => `<option value="${x.q}">${qLabel(x.q)}（${x.n}）</option>`).join('')
+      + yrs.map(y => `<option value="Y${y}">${y} 年全年（${d.cases.filter(c => c.q.indexOf(y + 'Q') === 0).length}）</option>`).join('') + '<option value="all">全部</option>';
     if (prev && [...$('fQ').options].some(o=>o.value===prev)) $('fQ').value = prev;
     render();
   } catch (err) { showErr(err.message); $('caseBody').innerHTML=''; }
 }
 
-// ===== 指標 =====
-function indOf(cs){
-  const pd = cs.filter(c => c.outcome === '循路徑出院'), el = cs.filter(c => c.eligible === true);
-  const r = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
-  const cnt = (arr, f) => arr.filter(f).length;
-  return {
-    n: cs.length, pd: pd.length, el: el.length,
-    dc24: { a: cnt(el, c => c.within24 === true), b: el.length },
-    assess: { a: cnt(cs, c => c.assessed), b: cs.length },
-    check: { a: cnt(pd, c => c.chkPass), b: pd.length },
-    readmit: { a: cnt(pd, c => c.readmitUnplanned), b: pd.length },
-    ed72: { a: cnt(pd, c => c.ed72), b: pd.length },
-    access: { a: cnt(pd, c => c.access), b: pd.length },
-    icuRe: { a: cnt(pd, c => c.icuRe), b: pd.length, count: true },
-    death: { a: cnt(pd, c => c.death), b: pd.length, count: true },
-    abort: { a: cnt(el, c => c.outcome === '路徑中止'), b: el.length },
-    fu: { a: cnt(pd, c => c.fuDone), b: pd.length },
-    elig: { a: el.length, b: cs.length },
-    r
-  };
-}
+// ===== 指標（計算與達標判定在 lib/stent-judge.js，與 ERAS 核心查核季報表共用） =====
+const SJ = window.StentJudge;
+function indOf(cs){ return SJ.indOf(cs); }
 const IND_DEFS = [
   ['dc24','24小時內出院率','符合選案者中，抵達ICU後24小時內離院'], ['assess','術前選案評估完成率','支架手術全部案件'], ['check','出院前檢核表完成率','循路徑出院者'],
   ['readmit','30日內非計畫性再入院率','循路徑出院者'], ['ed72','出院後72小時內急診返診率','循路徑出院者'], ['access','穿刺處併發症發生率','出血、血腫、假性動脈瘤（30日內）'],
   ['icuRe','出院後非計畫性再入住加護病房','例數；每例根本原因分析'], ['death','30日內死亡或提早出院相關重大不良事件','例數；發生即停損'], ['abort','路徑中止率','已選案但未能24小時內直接出院'],
   ['fu','出院後追蹤完成率（D1、3、7）','循路徑出院者'], ['elig','選案符合率','建立基線，僅供監測']
 ];
-function judge(key, x, roc){
+const PAY_KEYS = ['dc24'].concat(SJ.SAFETY.map(x => x[0]));   // 影響「出院率是否達標」的指標；其餘只監測
+function judge(key, x, roc, sf){
   const t = DATA.targets[key] || {}, tv = roc != null ? t[roc] : undefined;
   if (t.dir === 'base') return { cls:'na', txt:'建立基線' };
   if (tv === undefined) return { cls:'na', txt:'' };
+  if (sf && sf.mode === 'incomplete') return { cls:'wait', txt:'待補資料：' + sf.missing.length + ' 例未填', manual: sf.a > 0 };   // ★空白不等於沒發生
+  if (sf && sf.mode === 'manual' && sf.stale) return { cls:'wait', txt:'檢討後發生個案有增減（' + (sf.stale.then == null ? '未記錄' : sf.stale.then + ' 例') + ' → ' + sf.stale.now + ' 例），請重新檢討', manual: true };
+  if (sf && sf.mode === 'manual') {   // ★全年循路徑出院未滿 20 例且有發生：不自動判定
+    const rv = sf.review && sf.review.met;
+    return { cls: sf.met === true ? 'ok' : (sf.met === false ? 'bad' : 'wait'), txt: '未滿 20 例，不自動判定；' + (rv ? '查核者判定' + (rv === 'Y' ? '達標' : '未達標') : '待查核者逐案檢討'), manual: true };
+  }
   if (t.dir === 'n<=') return { cls: x.a <= tv ? 'ok' : 'bad', txt: '目標 ≤' + tv + ' 例' };
   if (!x.b) return { cls:'na', txt: (t.dir === '>=' ? '目標 ≥' : '目標 ≤') + tv + '%' };
   const v = x.a / x.b * 100;
   return { cls: (t.dir === '>=' ? v >= tv : v <= tv) ? 'ok' : 'bad', txt: (t.dir === '>=' ? '目標 ≥' : '目標 ≤') + tv + '%' };
 }
-function exceeds(key, cs, roc){
-  const x = indOf(cs)[key], t = DATA.targets[key] || {}, tv = t[roc];
-  if (tv === undefined || !x.b) return false;
-  return x.a / x.b * 100 > tv;
-}
 function render(){
   if (!DATA) return;
-  const q = $('fQ').value, roc = /^\d+/.test(q) ? parseInt(q, 10) : null;
-  const cs = DATA.cases.filter(c => q === 'all' || c.q === q);
-  const k = indOf(cs);
-  // 年度案件數 <20 → 以例數判定
-  const yearPd = roc ? DATA.cases.filter(c => c.q.indexOf(roc + 'Q') === 0 && c.outcome === '循路徑出院').length : null;
-  $('yearNote').textContent = roc ? `${roc} 年循路徑出院累計 ${yearPd} 例${yearPd < 20 ? '（未滿 20 例，比率易受單一個案影響，以發生例數搭配逐案檢討判定）' : ''}` : '';
+  const q = $('fQ').value, roc = SJ.rocOf(q), isQ = SJ.isQuarter(q);
+  const cs = DATA.cases.filter(c => SJ.inScope(c, q));
+  const k = indOf(cs), reviews = DATA.reviews || {};
+  const V = SJ.verdict(DATA.cases, DATA.targets, reviews, q);
+  const sfOf = {}; V.safety.forEach(x => { sfOf[x.key] = x; });
+  const yearPd = V.yearPd;
+  $('yearNote').textContent = roc ? `${roc} 年循路徑出院累計 ${yearPd} 例${yearPd < SJ.SMALL_N ? '（未滿 20 例：再入院、72 小時返診、穿刺處併發症有發生時不自動判定，由查核者逐案檢討）' : ''}` : '';
+  // ★出院率總判定（實施辦法第四節）
+  const vt = { met:'達標', unmet:'未達標', incomplete:'待補資料', pending:'待查核者判定', unlisted:'不列入', na:'' }[V.status];
+  const who = (arr) => arr.map(c => c.date + ' ' + escapeHtml(c.name)).join('、');
+  const miss = [];   // ★待補資料清單（空白不等於沒發生；沒評估不等於不符合）
+  if (V.missing.unassessed.length) miss.push('未完成術前選案評估 ' + V.missing.unassessed.length + ' 例：' + who(V.missing.unassessed));
+  if (V.missing.elig.length) miss.push('符合選案但沒有離院時間或路徑結果 ' + V.missing.elig.length + ' 例：' + who(V.missing.elig));
+  V.missing.safety.forEach(m => miss.push(m.short + '未填 ' + m.cases.length + ' 例：' + who(m.cases)
+    + (m.key === 'readmit' && m.cases.some(c => c.readmitAsk) ? '（術後追蹤已填 30 天內再入院者，請填是否為非計畫性）' : '') + (m.key === 'access' ? '（沒有發生請勾「無」）' : '')));
+  const u30 = V.under30 ? `<div class="hint" style="margin-top:6px;color:inherit;opacity:.85">循路徑出院個案中有 ${V.under30} 例出院未滿 30 日，先以已知結果判定；其後若發生再入院或併發症，於全年結算時更正。</div>` : '';
+  $('verdictBox').innerHTML = V.status === 'na' ? (roc ? '' : '<div class="vbox">選擇單一季或全年，才會顯示出院率是否達標。</div>')
+    : `<div class="vbox ${V.status}"><b>${SJ.scopeLabel(q)}「主動脈支架手術24小時內出院率」：${vt}</b>`
+      + (V.status === 'unlisted' ? '　本期支架個案都已完成選案評估，沒有符合選案標準者，此項不列入核發判定。'
+        : V.status === 'incomplete' ? `　共 ${V.missing.total} 處資料未填，補齊後才判定${V.dc.b ? '；目前已知出院率 ' + V.dc.rate + '%（' + V.dc.a + '／' + V.dc.b + '，目標 ≥' + V.dc.target + '%）' : ''}。`
+        : `　出院率 ${V.dc.rate}%（${V.dc.a}／${V.dc.b}，目標 ≥${V.dc.target}%）；五項安全指標 ${V.safety.filter(x => x.met === true).length}／5 達標。`)
+      + (miss.length ? '<ul>' + miss.map(x => '<li>' + x + '</li>').join('') + '</ul>' : '')
+      + (V.reasons.length || V.pending.length ? '<ul>' + V.reasons.concat(V.pending).map(x => '<li>' + (V.status === 'incomplete' ? '目前已知：' : '') + escapeHtml(x) + '</li>').join('') + '</ul>' : '')
+      + u30
+      + (V.status !== 'unlisted' ? '<div class="hint" style="margin-top:6px;color:inherit;opacity:.8">出院率達目標，且五項安全指標都達標，才算達標；其餘指標只監測。安全指標要填「否」或「無」才算沒有發生。</div>' : '') + '</div>';
   $('inds').innerHTML = IND_DEFS.map(([key, lbl, sub]) => {
-    const x = k[key], j = judge(key, x, roc);
-    const val = x.count ? x.a + ' 例' : (x.b ? k.r(x.a, x.b) + '%' : '—');
-    return `<div class="ind ${j.cls}"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${x.count ? '' : x.a + '／' + x.b + '　'}${j.txt}</div><div class="sub">${sub}</div></div>`;
+    const x = k[key], sf = sfOf[key], j = judge(key, x, roc, sf);
+    const val = (x.count || j.manual) ? x.a + ' 例' : (x.b ? k.r(x.a, x.b) + '%' : '—');
+    return `<div class="ind ${j.cls}"><div class="lbl"><span class="role ${PAY_KEYS.indexOf(key) >= 0 ? 'pay' : ''}">${PAY_KEYS.indexOf(key) >= 0 ? '核發判定' : '僅監測'}</span>${lbl}</div><div class="val">${val}</div><div class="sub">${x.count ? '' : x.a + '／' + x.b + '　'}${j.txt}</div><div class="sub">${sub}</div></div>`;
   }).join('');
-  // 停損
-  let stop = [];
-  if (roc) {
-    const yr = DATA.cases.filter(c => c.q.indexOf(roc + 'Q') === 0 && c.outcome === '循路徑出院');
-    if (yr.some(c => c.death)) stop.push(roc + ' 年發生死亡或與提早出院相關之重大不良事件');
-    const pq = prevQ(q), pcs = DATA.cases.filter(c => c.q === pq);
-    [['readmit','30日內非計畫性再入院率'],['ed72','72小時內急診返診率'],['access','穿刺處併發症發生率']].forEach(([key, lbl]) => {
-      if (exceeds(key, cs, roc) && exceeds(key, pcs, parseInt(pq, 10))) stop.push(lbl + '連續兩季（' + qLabel(pq) + '、' + qLabel(q) + '）超過目標');
-    });
-  }
-  $('stopBox').innerHTML = !roc ? '' : stop.length
-    ? `<div class="stop bad">⚠ 停損機制啟動：${stop.map(escapeHtml).join('；')}。應暫停擴大選案，召開心臟血管外科、心胸麻醉科及醫務部檢討會議。</div>`
-    : `<div class="stop ok">停損檢核：目前無觸發條件（死亡／重大不良事件 0 例；再入院、72 小時返診、穿刺處併發症無連續兩季超標）。</div>`;
+  // ★安全指標逐案檢討（全年循路徑出院未滿 20 例、且有發生）
+  const manual = V.safety.filter(x => x.mode === 'manual');
+  $('reviewBox').innerHTML = !manual.length ? '' : `<div class="card"><h2>安全指標逐案檢討（${SJ.scopeLabel(q)}）</h2>
+    <p class="hint">${roc} 年循路徑出院未滿 20 例，比率容易受單一個案影響。下列指標有發生，請逐案檢討後填入是否達標；沒有填之前，出院率這一項列為「待查核者判定」。</p>
+    ${manual.map(x => `<div class="rv-row" data-k="${x.key}"><div><b>${x.label}</b><div class="hint">發生 ${x.a} 例（循路徑出院 ${x.b} 例）：${x.events.map(c => c.date + ' ' + escapeHtml(c.name)).join('、')}</div></div>
+      <div><select data-f="met"><option value="">— 尚未判定 —</option><option value="Y" ${!x.stale && x.review && x.review.met === 'Y' ? 'selected' : ''}>達標</option><option value="N" ${!x.stale && x.review && x.review.met === 'N' ? 'selected' : ''}>未達標</option></select>${x.stale ? '<div class="hint bad-t">上次檢討後，發生個案有增減（' + (x.stale.then == null ? '當時未記錄例數' : '當時 ' + x.stale.then + ' 例') + '，現在 ' + x.stale.now + ' 例），原判定「' + (x.review.met === 'Y' ? '達標' : '未達標') + '」已失效，請重新檢討。</div>' : ''}</div>
+      <div><input type="text" data-f="note" maxlength="300" placeholder="檢討摘要（原因、是否與提早出院相關、改善措施）" value="${escapeHtml(x.review ? x.review.note : '')}"></div></div>`).join('')}
+    <p style="margin-top:10px"><button class="btn primary" id="rvSave" type="button">儲存檢討結果</button> <span class="hint" id="rvNote">${reviews[q] && reviews[q].by ? '上次由 ' + escapeHtml(reviews[q].by) + ' 於 ' + escapeHtml(reviews[q].at) + ' 儲存' : ''}</span></p></div>`;
+  if ($('rvSave')) $('rvSave').addEventListener('click', async () => {
+    const f = $('filler').value.trim(); if (!f) { alert('請先在頁面上方填寫填寫者姓名'); return; }
+    const rv = Object.assign({}, reviews[q] || {});
+    $('reviewBox').querySelectorAll('.rv-row').forEach(row => { const x = manual.find(m => m.key === row.dataset.k);   // ★一併記下檢討當時的發生個案
+      rv[row.dataset.k] = { met: row.querySelector('[data-f="met"]').value, note: row.querySelector('[data-f="note"]').value.trim(), cases: x ? x.events.map(c => c.pk) : [] }; });
+    $('rvSave').disabled = true; $('rvSave').textContent = '儲存中…';
+    try { await post({ action:'saveStent', mode:'review', q, filler:f, review: JSON.stringify(rv) }); showOk('已送出，重新載入中…'); setTimeout(() => load(true), 1500); }
+    catch (err) { $('rvSave').disabled = false; $('rvSave').textContent = '儲存檢討結果'; showErr('儲存失敗：' + err.message); }
+  });
+  // ★停損：只算在發生的那一季（死亡／重大不良事件依個案所屬季別；比率型安全指標連續兩季未達標算在第二季）
+  $('stopBox').innerHTML = !roc ? '' : isQ
+    ? (V.stop.on
+      ? `<div class="stop bad">⚠ ${qLabel(q)} 停損機制啟動：${V.stop.reasons.map(escapeHtml).join('；')}。本季出院率列為未達標；應暫停擴大選案，召開心臟血管外科、心胸麻醉科及醫務部檢討會議。</div>`
+      : `<div class="stop ok">停損檢核：${qLabel(q)} 無觸發條件（本季個案無死亡或重大不良事件；再入院、72 小時返診、穿刺處併發症無連續兩季未達標）。</div>`)
+    : (V.stopQuarters.length
+      ? `<div class="stop bad">⚠ ${roc} 年啟動停損的季別：${V.stopQuarters.map(qLabel).join('、')}（只有這些季的出院率列為未達標）。</div>`
+      : `<div class="stop ok">停損檢核：${roc} 年各季均無觸發條件。</div>`);
   // 清單
   if (!cs.length) { $('caseBody').innerHTML = '<tr><td colspan="8" class="hint">此季別沒有支架手術。</td></tr>'; return; }
   $('caseBody').innerHTML = cs.map(c => {
     const sel = !c.assessed ? '<span class="tag st-no">未評估</span>' : (c.eligible ? '<span class="tag st-ok">符合</span>' : '<span class="tag st-miss">不符合</span>');
     const out = c.outcome ? `<span class="tag ${c.outcome==='循路徑出院'?'st-ok':c.outcome==='路徑中止'?'st-miss':'st-no'}">${c.outcome}</span>` : '<span class="hint">—</span>';
     const hrs = c.hours == null ? '<span class="hint">—</span>' : `<span class="mono ${c.within24?'ok-t':'bad-t'}">${c.hours} h</span>`;
-    const flags = [c.ed72&&'72h返診', c.readmitUnplanned&&'非計畫再入院', c.access&&'穿刺處', c.icuRe&&'再入ICU', c.death&&'死亡／重大'].filter(Boolean).map(f=>`<span class="flag">${f}</span>`).join('');
+    const sv = (k) => SJ.svOf(c, k);
+    let flags = [sv('ed72')==='Y'&&'72h返診', sv('readmit')==='Y'&&'非計畫再入院', sv('access')==='Y'&&'穿刺處', sv('icuRe')==='Y'&&'再入ICU', sv('death')==='Y'&&'死亡／重大'].filter(Boolean).map(f=>`<span class="flag">${f}</span>`).join('');
+    // ★待補：未評估、符合選案但缺離院時間或路徑結果、循路徑出院但安全指標未填（未滿 30 日先不催，除非術後追蹤已填有再入院）
+    const todo = [];
+    if (!c.assessed) todo.push('選案評估'); if (c.eligible === true && c.within24 == null) todo.push('離院時間'); if (c.eligible === true && !c.outcome) todo.push('路徑結果');
+    if (c.outcome === '循路徑出院') { const n = SJ.SAFETY.filter(([k]) => SJ.missingOf([c], k).length).length; if (n) todo.push('安全事件 ' + n + ' 項'); else if (c.under30) flags += '<span class="hint">未滿 30 日</span>'; }
+    if (todo.length) flags += `<span class="flag todo">待補：${todo.join('、')}</span>`;
     return `<tr class="case" data-pk="${escapeHtml(c.pk)}"><td class="mono">${c.date}</td><td>${escapeHtml(c.name)}</td><td class="hide-m">${escapeHtml(c.surgery)}</td>
       <td>${sel}</td><td>${out}</td><td>${hrs}</td><td class="hide-m">${c.chkPass?'✓':'·'} 檢核　${c.fuDone?'✓':'·'} 追蹤</td><td class="hide-m">${flags}</td></tr>`;
   }).join('');
@@ -390,10 +431,10 @@ function renderDetail(){
       <select data-fu="${k}" data-fk="abn"><option value="">有無異常</option>${['無異常','有異常'].map(o=>`<option ${f.abn===o?'selected':''}>${o}</option>`).join('')}</select>
       <input type="text" data-fu="${k}" data-fk="act" value="${escapeHtml(f.act||'')}" placeholder="異常內容與處置"></div>`; }).join('')}</div>`;
   // ④ 事件
-  html += `<div class="sec"><h4>④ 30 日內安全事件</h4><div class="who">自出院日起 30 日內；有發生時填寫日期與說明</div>
+  html += `<div class="sec"><h4>④ 30 日內安全事件</h4><div class="who">自出院日起 30 日內；有發生時填寫日期與說明。沒有發生也請選「否」或勾「無」——空白會被當成還沒確認，結算時列為待補資料</div>
     ${evRow('ed72','出院後72小時內急診返診', `<input type="date" data-ev2="ed72Date" value="${escapeHtml(ev.ed72Date||'')}"><input type="text" data-ev2="ed72Note" value="${escapeHtml(ev.ed72Note||'')}" placeholder="原因" style="flex:1;min-width:160px">`)}
-    ${evRow('readmitUnplanned','30日內非計畫性再入院', `<span class="hint">術後追蹤「30天再入院」：${escapeHtml(a.readmit30 || '未填')}${a.readmit30Date ? '（' + a.readmit30Date + '）' : ''}</span>`)}
-    <div class="frow"><span class="lab">穿刺處併發症</span>${D.access.map(t => `<label><input type="checkbox" data-acc="${t}" ${(ev.access||[]).indexOf(t)>=0?'checked':''}> ${t}</label>`).join('')}<input type="date" data-ev2="accessDate" value="${escapeHtml(ev.accessDate||'')}"></div>
+    ${evRow('readmitUnplanned','30日內非計畫性再入院', `<span class="hint">術後追蹤「30天再入院」：${escapeHtml(a.readmit30 || '未填')}${a.readmit30Date ? '（' + a.readmit30Date + '）' : ''}${a.readmit30 === '否' ? '；這裡沒填時視為「否」' : ''}</span>${a.readmit30 === '是' && !ev.readmitUnplanned ? '<span class="bad-t" style="font-size:12px">術後追蹤已填 30 天內再入院，請選是否為非計畫性</span>' : ''}`)}
+    <div class="frow"><span class="lab">穿刺處併發症</span>${[ACC_NONE].concat(D.access).map(t => `<label><input type="checkbox" data-acc="${t}" ${(ev.access||[]).indexOf(t)>=0?'checked':''}> ${t}</label>`).join('')}<input type="date" data-ev2="accessDate" value="${escapeHtml(ev.accessDate||'')}"><span class="hint">沒有發生請勾「無」；都不勾代表還沒確認</span></div>
     ${evRow('icuRe','出院後非計畫性再入住加護病房', `<input type="text" data-ev2="icuReNote" value="${escapeHtml(ev.icuReNote||'')}" placeholder="原因（須做根本原因分析）" style="flex:1;min-width:160px">`)}
     ${evRow('death','30日內死亡或與提早出院相關之重大不良事件', `<input type="text" data-ev2="deathNote" value="${escapeHtml(ev.deathNote||'')}" placeholder="說明（發生即啟動停損）" style="flex:1;min-width:160px">`)}</div>`;
   html += `<div class="foot"><div class="hint">選案評估、出院檢核與追蹤會同步帶入 ERAS 核心查核支架版第 2、10、11 項</div>
@@ -409,7 +450,12 @@ function onInput(e){
   else if (el.dataset.fu) { r.fu[el.dataset.fu] = Object.assign({}, r.fu[el.dataset.fu], { [el.dataset.fk]: el.value }); }
   else if (el.dataset.ev) { r.ev[el.dataset.ev] = el.value; }
   else if (el.dataset.ev2) { r.ev[el.dataset.ev2] = el.value; }
-  else if (el.dataset.acc) { const a = r.ev.access || []; r.ev.access = el.checked ? a.concat(a.indexOf(el.dataset.acc)<0?[el.dataset.acc]:[]) : a.filter(x => x !== el.dataset.acc); }
+  else if (el.dataset.acc) {   // ★「無」與三種併發症互斥
+    const t = el.dataset.acc; let a = (r.ev.access || []).filter(x => x !== t);
+    if (el.checked) a = t === ACC_NONE ? [ACC_NONE] : a.filter(x => x !== ACC_NONE).concat([t]);
+    r.ev.access = a;
+    $('panel').querySelectorAll('input[data-acc]').forEach(b => { b.checked = a.indexOf(b.dataset.acc) >= 0; });
+  }
   const [vc, vt] = verdict(); const v = $('verdict'); v.className = 'verdict ' + vc; v.textContent = vt;
 }
 async function saveCase(){
